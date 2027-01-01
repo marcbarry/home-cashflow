@@ -123,7 +123,7 @@ document.addEventListener('focusout', e => {
 function confirmDelete(name, detail = '') {
   const box = $('#confirm');
   $('#confirmTitle').textContent = `Delete ${name}?`;
-  $('#confirmDetail').textContent = `${detail} This can't be undone.`.trim();
+  $('#confirmDetail').textContent = `${detail} ${autosave ? "This can't be undone." : ''}`.trim();
   box.returnValue = '';
   box.showModal();
   return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'delete'), { once: true }));
@@ -268,9 +268,13 @@ document.addEventListener('toggle', e => {
   if (id) openTrips[e.target.open ? 'add' : 'delete'](id);
 }, true);
 
-// Keep two open tabs in step.
+// Keep two open tabs in step. With autosave off, what's on this page stays and is compared with the newly saved plan.
 window.addEventListener('storage', e => {
-  if (e.key === STORE_KEY) { state = load(); build(); }
+  if (e.key !== STORE_KEY) return;
+  saved = load();
+  if (!autosave) return showSaving();
+  state = structuredClone(saved);
+  build();
 });
 
 // Pie chart tooltips

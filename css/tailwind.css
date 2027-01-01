@@ -43,6 +43,17 @@
   }
   .bg-mist .field:not(:focus) { @apply bg-blue-100 hover:bg-blue-200; }      /* shows up against the grey panel */
 
+  /* The title and autosave switch. With autosave off it follows you down the page, minus the title row on small screens. */
+  .top-bar { @apply -mx-4 -mt-2 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-transparent px-4 py-2 sm:-mx-6 sm:px-6; }
+  .top-bar.unsaved { @apply sticky -top-10 z-5 border-neutral-300 bg-white sm:top-0; }
+  html:has(.top-bar.unsaved) { @apply scroll-pt-16; }      /* keeps fields you tab to out from under it */
+  .switch { @apply inline-flex h-7 cursor-pointer items-center gap-2 font-medium whitespace-nowrap text-neutral-700 hover:text-neutral-900; }
+  .switch span { @apply flex h-4.5 w-8 rounded-full bg-neutral-400 p-0.5 motion-safe:transition-colors; }
+  .switch span::after { content: ""; @apply size-3.5 rounded-full bg-white motion-safe:transition-transform; }
+  .switch :checked + span { @apply bg-blue-700; }
+  .switch :checked + span::after { @apply translate-x-3.5; }
+  .switch :focus-visible + span { @apply outline-2 outline-offset-1 outline-blue-600; }
+
   /* One grid for the headings, group totals and items, so every column lines up. */
   .row { @apply flex flex-wrap items-center gap-x-2 gap-y-0.5; }
   @variant lg {
@@ -79,6 +90,7 @@
   .btn { @apply inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-neutral-300 bg-white px-2 text-[13px] font-medium
                 whitespace-nowrap text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50 hover:text-neutral-900
                 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600; }
+  .btn:disabled { @apply pointer-events-none opacity-45; }
   .btn-x { @apply h-6 w-6 justify-center border-neutral-200 px-0 text-neutral-500 hover:border-red-300 hover:bg-red-50 hover:text-red-700; }
   .btn-main { @apply border-blue-700 bg-blue-700 text-white hover:border-blue-800 hover:bg-blue-800 hover:text-white; }
   .btn-danger { @apply border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800 hover:text-white; }

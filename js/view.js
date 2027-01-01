@@ -262,6 +262,7 @@ function itemHtml(it) {
 // ---------------------------------------------------------------- Refresh the calculated figures
 
 function update() {
+  showSaving();
   const c = calculate(state);
   const out = (key, text, negative = false) => document.querySelectorAll(`[data-out="${key}"]`).forEach(el => {
     el.textContent = text;

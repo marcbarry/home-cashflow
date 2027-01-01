@@ -114,7 +114,10 @@ function load() {
   }
 }
 
+// Does nothing while autosave is off. The changes wait on the page until saveChanges() or discardChanges().
 function save() {
+  if (!autosave) return;
+  saved = structuredClone(state);
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
     $('#saveError').hidden = true;
@@ -124,6 +127,8 @@ function save() {
 }
 
 let state = load();
+let saved = structuredClone(state);      // the plan as last saved, to count changes against and go back to
+let autosave = true;
 const openTrips = new Set();      // which holidays are expanded, not saved
 
 const allItems = () => state.groups.flatMap(g => g.items);

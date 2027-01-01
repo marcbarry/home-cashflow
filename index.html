@@ -61,8 +61,17 @@
 
   <main class="mx-auto max-w-[84rem] px-4 pt-4 pb-[35vh] text-[13px] sm:px-6">
 
-    <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-3">
+    <header id="topBar" class="top-bar">
       <h1 class="text-2xl font-bold tracking-tight">Salary planner</h1>
+      <div class="ml-auto flex items-center gap-4 max-sm:order-1 max-sm:w-full max-sm:justify-end">
+        <div id="unsaved" hidden class="flex flex-1 items-center gap-2">
+          <span id="unsavedCount" role="status" class="mr-auto font-semibold whitespace-nowrap tabular-nums"></span>
+          <button type="button" id="discard" class="btn">Discard</button>
+          <button type="button" id="save" class="btn btn-main">Save</button>
+        </div>
+        <label class="switch" title="Switch off to try things out without changing your saved plan">Autosave
+          <input type="checkbox" id="autosave" role="switch" class="sr-only" autocomplete="off" checked><span aria-hidden="true"></span></label>
+      </div>
       <div class="flex gap-2">
         <button type="button" data-act="export" class="btn"><svg class="size-3.5" aria-hidden="true"><use href="#icon-export"/></svg>Export</button>
         <button type="button" data-act="import" class="btn"><svg class="size-3.5" aria-hidden="true"><use href="#icon-import"/></svg>Import</button>
@@ -95,14 +104,14 @@
         <p class="mt-3 px-4 text-xs text-neutral-600 sm:px-5">Figures saved in browser-local storage</p>
       </div>
 
-      <div class="min-w-0 space-y-9">
+      <div class="min-w-0">
         <section>
           <h2 class="text-xl font-bold tracking-tight">Monthly costs</h2>
           <div id="groups" class="mt-2 space-y-4"></div>
           <button type="button" data-act="add-group" class="btn mt-4 w-full justify-center lg:w-[calc(100%-7.5rem)]"><svg class="size-3.5" aria-hidden="true"><use href="#icon-add"/></svg>Add group</button>
         </section>
 
-        <section>
+        <section class="mt-14 border-t-2 border-neutral-300 pt-8">
           <div class="flex items-center justify-between">
             <h2 class="text-xl font-bold tracking-tight">Holiday planner</h2>
             <button type="button" data-act="add-trip" class="btn"><svg class="size-3.5" aria-hidden="true"><use href="#icon-add"/></svg>Add holiday</button>
@@ -121,6 +130,18 @@
       <div class="mt-4 flex justify-end gap-2">
         <button value="cancel" class="btn" autofocus><svg class="size-3.5" aria-hidden="true"><use href="#icon-close"/></svg>Cancel</button>
         <button value="delete" class="btn btn-danger"><svg class="size-3.5" aria-hidden="true"><use href="#icon-delete"/></svg>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="keep" class="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-lg bg-white p-5 text-[13px] text-neutral-900 shadow-xl backdrop:bg-black/30" aria-labelledby="keepTitle" aria-describedby="keepDetail">
+    <form method="dialog">
+      <h2 id="keepTitle" class="text-[15px] font-semibold"></h2>
+      <p id="keepDetail" class="mt-1 text-neutral-600">Saving replaces your saved plan with what's on the page. Discarding goes back to the saved plan.</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button value="cancel" class="btn" autofocus>Cancel</button>
+        <button value="discard" class="btn">Discard</button>
+        <button value="save" class="btn btn-main">Save</button>
       </div>
     </form>
   </dialog>
@@ -147,6 +168,7 @@
 <script src="js/view.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/reorder.js"></script>
+<script src="js/saving.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
