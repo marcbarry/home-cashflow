@@ -46,6 +46,7 @@ function parseDate(text) {
 const COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const OTHER = '#8a8a8a';      // ninth item onwards
 const UNALLOCATED = '#e2e2e2';
+const DAILY = ['#8a3f78', '#c98abb'];      // each person's daily spend
 
 const colourAt = i => COLOURS[i] || OTHER;
 
@@ -119,7 +120,7 @@ function peopleHtml() {
     ${state.people.map((p, i) => `<td>${moneyInput(`data-person="${i}" data-field="${field}"`, p[field], `${aria}, person ${i + 1}`)}</td>`).join('')}
     <td data-out="${total}"></td></tr>`;
 
-  return `<table class="sums table-fixed">
+  return `<table class="sums even table-fixed">
     <colgroup><col><col class="w-[25%]"><col class="w-[25%]"><col class="w-[25%]"></colgroup>
     <thead><tr><th></th>
       ${state.people.map((p, i) => `<th class="pl-2"><input class="field text-right font-semibold" data-person="${i}" data-field="name"
@@ -386,6 +387,9 @@ function summaryHtml(c) {
   const slices = foldSlices(state.groups.map((g, i) => ({
     label: g.name || 'Unnamed group', value: c.groups[i].total, colour: colourAt(i)
   })));
+  const daily = c.people.map((p, i) => ({ label: `${personName(i)}'s daily spend`, value: p.lifestyle, colour: DAILY[i], person: i }))
+    .filter(d => d.value);
+  slices.push(...daily);
   if (c.totalIncome && c.left > 0) slices.push({ label: 'Left over', value: c.left, colour: UNALLOCATED });
 
   const row = (name, cells, cls = '') => `<tr class="${cls}"><th scope="row" class="max-w-0 w-full"><span class="flex items-center gap-2">${name}</span></th>
@@ -394,12 +398,12 @@ function summaryHtml(c) {
   const shareOf = p => (c.totalIncome && p ? fmt(p) : none);
 
   const headline = !c.totalIncome ? 'Add your incomes to see how the costs split.'
-    : over ? `Your costs are ${fmt(-c.left)} more than your total income, so the chart shows costs only.`
-    : `Costs take ${fmt(c.costs)}, or ${fmtPct(c.costs / c.totalIncome)} of your total income.`;
+    : over ? `You're planning to spend ${fmt(-c.left)} more than your total income, so the chart shows spending only.`
+    : `${daily.length ? 'Costs and daily spend' : 'Costs'} take ${fmt(c.totalIncome - c.left)}, or ${fmtPct((c.totalIncome - c.left) / c.totalIncome)} of your total income.`;
 
   return `
   <div class="flex items-center gap-4">
-    <div class="w-28 shrink-0">${c.totalIncome ? pie(slices, 'Each group as a share of total income') : pie([], '')}</div>
+    <div class="w-28 shrink-0">${c.totalIncome ? pie(slices, 'Each group and daily spend as a share of total income') : pie([], '')}</div>
     <div class="space-y-1.5">
       <p class="${over ? 'text-red-700' : ''}">${headline}</p>
       ${c.unsure ? `<p class="text-neutral-600">${fmt(c.unsure)} of that is uncertain.</p>` : ''}
@@ -411,7 +415,9 @@ function summaryHtml(c) {
     <tbody>
       ${state.groups.map((g, i) => row(`${dot(colourAt(i))}<span class="truncate">${esc(g.name || 'Unnamed group')}</span>`,
         [c.groups[i].joint && c.totalIncome ? fmtPct(c.groups[i].jointPct) : none, ...c.groups[i].shares.map(shareOf)])).join('')}
-      ${row('All costs', ['', ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
+      ${daily.map(d => row(`${dot(d.colour)}<span class="truncate">Daily spend</span>`,
+        [none, ...c.people.map((p, i) => shareOf(i === d.person ? p.lifestyle : 0))])).join('')}
+      ${row('Total', ['', ...c.people.map(p => shareOf(p.contribution + p.lifestyle))], 'rule strong')}
     </tbody>
   </table>
   <p class="mt-2 text-xs text-neutral-600">Joint costs are split in proportion to income.</p>`;

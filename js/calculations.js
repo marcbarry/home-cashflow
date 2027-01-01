@@ -46,7 +46,7 @@ function calculate(s) {
   return {
     totalIncome, groups, people, costs,
     unsure: add(g => g.unsure),
-    left: totalIncome - costs
+    left: people[0].free + people[1].free
   };
 }
 

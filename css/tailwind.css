@@ -92,7 +92,13 @@
   .sums td { @apply whitespace-nowrap py-1 pl-2 text-right tabular-nums; }
   .sums thead th { @apply text-right font-semibold text-neutral-900; }
   .sums thead th:first-child { @apply text-left; }
-  .sums .rule > * { @apply border-t border-neutral-300; }
+  /* A line above the row, with the same extra space either side of it. */
+  .sums .rule > :is(th, td) { @apply border-t border-neutral-300 pt-2.5; }
+  .sums tr:has(+ .rule) > :is(th, td) { @apply pb-2.5; }
+  /* Rows with and without fields are the same height. */
+  .sums.even :is(th, td) { @apply h-8 py-0; }
+  .sums.even .rule > :is(th, td) { @apply h-9.5 pt-1.5; }
+  .sums.even tr:has(+ .rule) > :is(th, td) { @apply h-9.5 pb-1.5; }
   .sums .strong > * { @apply font-semibold text-neutral-900; }
   .sums .none { @apply font-normal text-neutral-400; }      /* the dash for £0 */
 }
