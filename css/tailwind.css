@@ -25,14 +25,13 @@
   --color-mist: #f3f5f9;
 }
 @layer components {
-  /* Everything editable is a .field. Amounts are blue, calculated figures are black. */
+  /* Everything editable is a .field with a blue background. Amounts are blue too, calculated figures are black. */
   .field {
-    @apply h-7 w-full min-w-0 rounded bg-transparent px-1.5 text-[13px] text-neutral-900 placeholder:text-neutral-500
-           hover:bg-blue-50 focus:bg-white focus:outline-2 focus:outline-blue-600;
+    @apply h-7 w-full min-w-0 rounded bg-blue-50 px-1.5 text-[13px] text-neutral-900 placeholder:text-neutral-500
+           hover:bg-blue-100 focus:bg-white focus:outline-2 focus:outline-blue-600;
   }
   .field[aria-invalid="true"] { @apply outline-2 outline-red-600; }
-  .tinted { @apply bg-blue-50 hover:bg-blue-100; }
-  .figure { @apply bg-blue-50 text-right font-medium text-blue-700 tabular-nums placeholder:text-blue-700/60 hover:bg-blue-100; }
+  .figure { @apply text-right font-medium text-blue-700 tabular-nums placeholder:text-blue-700/60; }
   .money { @apply relative; }
   .money::before { content: "£"; @apply pointer-events-none absolute left-1.5 top-1 z-1 text-[13px] text-blue-700/70; }
   .money .field { @apply pl-4; }
@@ -42,7 +41,7 @@
     background-repeat: no-repeat;
     background-position: right 5px center;
   }
-  .bg-mist .figure { @apply bg-white hover:bg-blue-100; }
+  .bg-mist .field:not(:focus) { @apply bg-blue-100 hover:bg-blue-200; }      /* shows up against the grey panel */
 
   /* One grid for the headings, group totals and items, so every column lines up. */
   .row { @apply flex flex-wrap items-center gap-x-2 gap-y-0.5; }
@@ -53,13 +52,14 @@
   .item.unsure { @apply bg-amber-50; }
   /* Costs of £0 or blank fade back until you point at or edit them. */
   .item.zero:not(:hover, :focus-within) { @apply opacity-45; }
-  .item.unsure .figure:not(:focus) { @apply bg-amber-100/70; }
 
-  /* Two icons side by side, with the chosen one lightly shaded. */
+  /* Icon buttons that switch on and off, lightly shaded when on. */
   .toggle { @apply inline-flex w-fit overflow-hidden rounded border border-neutral-200 bg-white; }
   .toggle label { @apply relative flex h-6 w-7 cursor-pointer items-center justify-center text-neutral-300 hover:text-neutral-900; }
   .toggle label + label { @apply border-l border-neutral-200; }
   .toggle label:has(:checked) { @apply bg-neutral-100 text-neutral-800; }
+  .toggle-unsure:has(:checked) { @apply border-amber-300; }
+  .toggle-unsure label:has(:checked) { @apply bg-amber-200 text-amber-900; }
   .toggle:has(:focus-visible) { @apply outline-2 outline-offset-1 outline-blue-600; }
 
   .btn { @apply inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-neutral-300 bg-white px-2 text-[13px] font-medium
@@ -69,10 +69,13 @@
   .btn-main { @apply border-blue-700 bg-blue-700 text-white hover:border-blue-800 hover:bg-blue-800 hover:text-white; }
   .btn-danger { @apply border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800 hover:text-white; }
 
+  /* Column headers and the labels above fields. */
+  .head { @apply text-[13px] font-semibold text-neutral-900; }
+
   .sums { @apply w-full text-[13px]; }
   .sums th { @apply whitespace-nowrap py-1 text-left font-normal text-neutral-600; }
   .sums td { @apply whitespace-nowrap py-1 pl-2 text-right tabular-nums; }
-  .sums thead th { @apply text-right text-xs; }
+  .sums thead th { @apply text-right font-semibold text-neutral-900; }
   .sums thead th:first-child { @apply text-left; }
   .sums .rule > * { @apply border-t border-neutral-300; }
   .sums .strong > * { @apply font-semibold text-neutral-900; }

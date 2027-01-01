@@ -101,8 +101,8 @@ function build() {
   $('#people').innerHTML = peopleHtml();
 
   $('#groups').innerHTML = state.groups.length ? `
-    <div class="row hidden! text-xs text-neutral-600 lg:mr-24 lg:grid!" aria-hidden="true">
-      <span>Cost</span><span class="pr-1.5 text-right">A month</span><span></span>
+    <div class="row head hidden! lg:mr-30 lg:grid!" aria-hidden="true">
+      <span class="pl-1.5">Cost</span><span class="pr-1.5 text-right">A month</span><span></span>
       <span class="pl-1.5">Paid by</span><span>Type</span><span class="pl-1.5">Confirmed</span><span class="-mx-1 text-center whitespace-nowrap">Not sure</span><span></span>
     </div>${state.groups.map(groupHtml).join('')}`
     : '<p class="py-2 text-neutral-600">No groups yet. Add one to start listing your costs.</p>';
@@ -121,7 +121,7 @@ function peopleHtml() {
   return `<table class="sums table-fixed">
     <colgroup><col><col class="w-[25%]"><col class="w-[25%]"><col class="w-[25%]"></colgroup>
     <thead><tr><th></th>
-      ${state.people.map((p, i) => `<th class="pl-2"><input class="field text-right font-medium" data-person="${i}" data-field="name"
+      ${state.people.map((p, i) => `<th class="pl-2"><input class="field text-right font-semibold" data-person="${i}" data-field="name"
         value="${esc(p.name)}" placeholder="Person ${i + 1}" aria-label="Name of person ${i + 1}"></th>`).join('')}
       <th>Total</th></tr></thead>
     <tbody>
@@ -158,7 +158,7 @@ function tripHtml(t) {
   return `
   <details class="group border-t border-neutral-200" data-trip="${t.id}" ${openTrips.has(t.id) ? 'open' : ''}>
     <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-5 rounded py-2 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600">
-      <span class="flex min-w-0 flex-1 basis-full items-center gap-2 font-semibold sm:basis-40">
+      <span class="flex min-w-0 flex-1 basis-full items-center gap-2 text-[15px] font-bold sm:basis-40">
         <span class="text-neutral-500 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">›</span>
         <span class="truncate" data-t="name"></span></span>
       <span class="pl-4 text-neutral-600 sm:w-20 sm:text-right" data-t="nights"></span>
@@ -168,29 +168,27 @@ function tripHtml(t) {
     <div class="grid items-start gap-x-10 gap-y-6 pt-2 pb-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div>
         <div class="space-y-1">
-          <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2 text-xs text-neutral-600">
-            <label><span class="pl-1.5">Destination</span>
-              <input class="field tinted font-medium" data-field="name" value="${esc(t.name)}" placeholder="Where to?"></label>
-            <label><span class="pl-1.5">Who's going</span>
-              <select class="field tinted" data-field="who">
+          <label class="block"><span class="head pl-1.5">Destination</span>
+              <input class="field font-medium" data-field="name" value="${esc(t.name)}" placeholder="Where to?"></label>
+          <div class="grid grid-cols-3 gap-x-2 pb-1">
+            <label><span class="head pl-1.5">Start</span>
+              <input class="field tabular-nums" data-field="start" data-date value="${showDate(t.start)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
+            <label><span class="head pl-1.5">End</span>
+              <input class="field tabular-nums" data-field="end" data-date value="${showDate(t.end)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
+            <label><span class="head pl-1.5">Who's going</span>
+              <select class="field" data-field="who">
                 ${[['both', 'Both'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
                   `<option value="${v}" ${t.who === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
               </select></label>
           </div>
-          <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2 text-xs text-neutral-600">
-            <label><span class="pl-1.5">Start</span>
-              <input class="field tinted tabular-nums" data-field="start" data-date value="${showDate(t.start)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
-            <label><span class="pl-1.5">End</span>
-              <input class="field tinted tabular-nums" data-field="end" data-date value="${showDate(t.end)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
-          </div>
           ${line('flights', 'Flights')}${line('hotels', 'Hotels, whole stay')}${line('transport', 'Transport, return')}
           ${t.extras.map(x => `<div class="grid grid-cols-[minmax(0,1fr)_1.5rem_6rem] items-center gap-x-2" data-extra="${x.id}">
-            <input class="field tinted" data-field="name" value="${esc(x.name)}" placeholder="Extra" aria-label="Extra name">
+            <input class="field" data-field="name" value="${esc(x.name)}" placeholder="Extra" aria-label="Extra name">
             <button type="button" class="btn btn-x" data-act="delete-extra" title="Delete extra" aria-label="Delete extra">${icon('delete')}</button>
             ${moneyInput('data-field="cost"', x.cost, 'Extra cost')}</div>`).join('')}
         </div>
         <button type="button" class="btn mt-1.5 ml-auto flex!" data-act="add-extra">${icon('add')}Add extra</button>
-        <h3 class="mt-4 font-semibold">Discretionary costs</h3>
+        <h3 class="mt-4 text-[15px] font-bold">Discretionary costs</h3>
         <div class="mt-1 space-y-0.5">${choices}</div>
       </div>
       <div>
@@ -206,20 +204,22 @@ function tripHtml(t) {
 
 function groupHtml(g) {
   return `
-  <article class="grid items-center gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,1fr)_5rem]" data-group="${g.id}">
+  <article class="grid items-center gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,1fr)_6.5rem]" data-group="${g.id}">
     <div class="min-w-0 self-start">
-      <div class="row border-b border-neutral-300 pb-0.5">
-        <div class="min-w-0 flex-1 basis-40"><input class="field -ml-1.5 text-sm! font-semibold" data-field="group-name" value="${esc(g.name)}" placeholder="Group name" aria-label="Group name"></div>
-        <span class="pr-1.5 text-right text-sm font-semibold whitespace-nowrap tabular-nums" data-g="total"></span>
-        <span class="order-1 basis-full text-neutral-600 lg:order-none lg:col-span-5 lg:pl-3" data-g="split"></span>
-        <button type="button" class="btn btn-x" data-act="delete-group" title="Delete group" aria-label="Delete group">${icon('delete')}</button>
+      <div class="row border-b border-neutral-300 pb-1">
+        <div class="min-w-0 flex-1 basis-40"><input class="field text-[15px]! font-bold" data-field="group-name" value="${esc(g.name)}" placeholder="Group name" aria-label="Group name"></div>
+        <span class="pr-1.5 text-right text-[15px] font-bold whitespace-nowrap tabular-nums" data-g="total"></span>
+        <button type="button" class="btn btn-x lg:col-start-8" data-act="delete-group" title="Delete group" aria-label="Delete group">${icon('delete')}</button>
       </div>
       <div class="mt-0.5 space-y-px">${g.items.map(itemHtml).join('') || '<p class="py-1 text-neutral-600">No costs in this group yet.</p>'}</div>
       <button type="button" class="btn mt-1 ml-auto flex!" data-act="add-item">${icon('add')}Add cost</button>
     </div>
     <div class="flex items-center gap-4 lg:block">
-      <div class="w-20" data-g="pie"></div>
-      <p class="text-xs text-neutral-600 lg:mt-1.5 lg:text-center" data-g="unsure"></p>
+      <div class="w-20 shrink-0 lg:mx-auto" data-g="pie"></div>
+      <div class="text-xs text-neutral-600 lg:mt-2 lg:text-center">
+        <p class="whitespace-pre-line" data-g="split"></p>
+        <p data-g="unsure"></p>
+      </div>
     </div>
   </article>`;
 }
@@ -227,11 +227,11 @@ function groupHtml(g) {
 function itemHtml(it) {
   return `
   <div class="row item ${it.unsure ? 'unsure' : ''}" data-item="${it.id}">
-    <div class="min-w-0 flex-1 basis-32"><input class="field -ml-1.5" data-field="name" value="${esc(it.name)}" placeholder="What is it?" aria-label="Cost name"></div>
+    <div class="min-w-0 flex-1 basis-32"><input class="field" data-field="name" value="${esc(it.name)}" placeholder="What is it?" aria-label="Cost name"></div>
     <div class="w-21">${moneyInput('data-field="cost"', it.cost, 'Monthly cost')}</div>
     <span class="hidden text-right text-xs text-neutral-600 tabular-nums lg:block" data-i="pct" title="Share of this group"></span>
     <span class="order-1 basis-full lg:hidden"></span>
-    <select class="field order-2 -ml-1.5 w-18! lg:ml-0 lg:order-none lg:w-full!" data-field="owner" aria-label="Paid by">
+    <select class="field order-2 w-18! lg:order-none lg:w-full!" data-field="owner" aria-label="Paid by">
       ${[['joint', 'Joint'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
         `<option value="${v}" ${it.owner === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
     </select>
@@ -242,8 +242,9 @@ function itemHtml(it) {
     </span>
     <input class="field order-2 w-22! tabular-nums lg:order-none lg:w-full!" data-field="date" data-date value="${showDate(it.date)}"
            placeholder="dd/mm/yyyy" autocomplete="off" title="When you last confirmed this cost (dd/mm/yyyy)" aria-label="Last confirmed">
-    <label class="order-2 flex cursor-pointer items-center justify-center lg:order-none lg:h-7" title="Not sure about this cost">
-      <input type="checkbox" class="size-3.5 cursor-pointer accent-amber-600" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}><span class="ml-1 text-xs text-neutral-600 lg:hidden" aria-hidden="true">Unsure</span></label>
+    <span class="toggle toggle-unsure order-2 lg:order-none lg:mx-auto"><label title="Not sure about this cost">
+      <input type="checkbox" class="sr-only" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}>
+      <svg class="size-4" aria-hidden="true"><use href="#icon-unsure"/></svg></label></span>
     <button type="button" class="btn btn-x" data-act="delete-item" title="Delete cost" aria-label="Delete cost">${icon('delete')}</button>
   </div>`;
 }
@@ -278,8 +279,8 @@ function update() {
     const gc = c.groups[gi];
     $('[data-g="split"]', el).textContent = [
       gc.joint || gc.total === 0 ? `${fmtPct(gc.jointPct)} of each income` : '',
-      ...gc.personal.map((v, i) => (v ? `${fmt(v)} from ${personName(i)} only` : ''))
-    ].filter(Boolean).join(' + ');
+      ...gc.personal.map((v, i) => (v ? `${fmt(v)} from ${personName(i)}` : ''))
+    ].filter(Boolean).join('\n');
     $('[data-g="total"]', el).textContent = fmt(gc.total);
     $('[data-g="unsure"]', el).textContent = gc.unsure ? `${fmt(gc.unsure)} uncertain` : '';
     $('[data-g="pie"]', el).innerHTML = pie(foldSlices(g.items.map((it, i) => ({
