@@ -212,7 +212,7 @@ function groupHtml(g) {
         <span class="pr-1.5 text-right text-[15px] font-bold whitespace-nowrap tabular-nums" data-g="total"></span>
         <button type="button" class="btn btn-x lg:col-start-8" data-act="delete-group" title="Delete group" aria-label="Delete group">${icon('delete')}</button>
       </div>
-      <div class="mt-0.5 space-y-px">${g.items.map(itemHtml).join('') || '<p class="py-1 text-neutral-600">No costs in this group yet.</p>'}</div>
+      <div class="mt-0.5 space-y-px" data-items>${g.items.map(itemHtml).join('') || '<p class="py-1 text-neutral-600">No costs in this group yet.</p>'}</div>
       <button type="button" class="btn mt-1 ml-auto flex!" data-act="add-item">${icon('add')}Add cost</button>
     </div>
     <div class="flex items-center gap-4 lg:block">
@@ -247,6 +247,7 @@ function itemHtml(it) {
       <input type="checkbox" class="sr-only" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}>
       <svg class="size-4" aria-hidden="true"><use href="#icon-unsure"/></svg></label></span>
     <button type="button" class="btn btn-x" data-act="delete-item" title="Delete cost" aria-label="Delete cost">${icon('delete')}</button>
+    <button type="button" class="grip" data-grip title="Drag to move" aria-label="Move this cost: drag, or use the up and down arrow keys">${icon('grip')}</button>
   </div>`;
 }
 
@@ -377,7 +378,7 @@ function summaryHtml(c) {
 
   const row = (name, cells, cls = '') => `<tr class="${cls}"><th scope="row" class="max-w-0 w-full"><span class="flex items-center gap-2">${name}</span></th>
     ${cells.map(v => `<td>${v}</td>`).join('')}</tr>`;
-  const shareOf = p => (c.totalIncome ? fmt(p) : '–');
+  const shareOf = p => (c.totalIncome && p ? fmt(p) : '–');
 
   const headline = !c.totalIncome ? 'Add your incomes to see how the costs split.'
     : over ? `Your costs are ${fmt(-c.left)} more than your total income, so the chart shows costs only.`
@@ -397,7 +398,7 @@ function summaryHtml(c) {
     <tbody>
       ${state.groups.map((g, i) => row(`${dot(colourAt(i))}<span class="truncate">${esc(g.name || 'Unnamed group')}</span>`,
         [c.groups[i].joint ? fmtPct(c.groups[i].jointPct) : '–', ...c.groups[i].shares.map(shareOf)])).join('')}
-      ${row('All costs', [fmtPct(c.jointPct), ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
+      ${row('All costs', [c.jointPct ? fmtPct(c.jointPct) : '–', ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
     </tbody>
   </table>
   <p class="mt-2 text-xs text-neutral-600">Joint costs are split in proportion to income.</p>`;
