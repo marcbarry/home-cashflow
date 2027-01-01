@@ -50,9 +50,8 @@
   }
   .item { @apply -mx-1.5 rounded px-1.5 py-0.5; }
   .item.unsure { @apply bg-amber-50; }
-  .item.unsure .field:not(:focus) { @apply bg-amber-100 hover:bg-amber-200; }      /* amber in place of blue */
-  .item.unsure .figure, .item.unsure .money::before { @apply text-amber-900; }
-  .item.unsure .toggle:not(.toggle-unsure), .item.unsure .btn-x:not(:hover) { @apply border-amber-200; }
+  .item.unsure .field:not(:focus, [data-field="name"]) { @apply bg-amber-100 hover:bg-amber-200; }      /* amber in place of blue */
+  .item.unsure > :first-child { @apply -my-0.5 -ml-1.5 bg-white py-0.5 pl-1.5; }      /* the name keeps its usual look */
   /* Costs of £0 or blank fade back until you point at or edit them. */
   .item.zero:not(:hover, :focus-within) { @apply opacity-45; }
 
@@ -61,7 +60,6 @@
   .toggle label { @apply relative flex h-6 w-7 cursor-pointer items-center justify-center text-neutral-300 hover:text-neutral-900; }
   .toggle label + label { @apply border-l border-neutral-200; }
   .toggle label:has(:checked) { @apply bg-neutral-100 text-neutral-800; }
-  .toggle-unsure:has(:checked) { @apply border-amber-300; }
   .toggle-unsure label:has(:checked) { @apply bg-amber-200 text-amber-900; }
   .toggle:has(:focus-visible) { @apply outline-2 outline-offset-1 outline-blue-600; }
 
