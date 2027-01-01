@@ -149,8 +149,9 @@ function tripHtml(t) {
     <div class="grid grid-cols-[minmax(0,1fr)_9.5rem_4.5rem] items-center gap-2" data-choice="${it.id}">
       <span class="truncate" data-c="name"></span>
       <select class="field" data-field="away" aria-label="While away">
-        <option value="reduce">Days at home only</option>
-        <option value="skip" ${t.skip.includes(it.id) ? 'selected' : ''}>Skip</option>
+        <option value="full">Full cost</option>
+        <option value="home">Days at home only</option>
+        <option value="skip">Skip</option>
       </select>
       <span class="pr-1.5 text-right tabular-nums" data-c="cost"></span>
     </div>`).join('') ||
@@ -311,7 +312,12 @@ function update() {
     discretionaryItems().forEach(it => {
       const row = $(`[data-choice="${it.id}"]`, el);
       $('[data-c="name"]', row).textContent = it.name || 'Unnamed cost';
-      $('[data-c="cost"]', row).textContent = fmt(costWhenAway(it, trip, t.months));
+      // A solo trip lists only the traveller's share, and leaves out costs the other person pays.
+      const solo = t.going.length === 1;
+      row.hidden = solo && it.owner === `p${1 - t.going[0]}`;
+      $('select', row).value = awayMode(it, trip);
+      const pair = t.choices.get(it.id);
+      $('[data-c="cost"]', row).textContent = t.goingIncome ? fmt(t.going.reduce((sum, i) => sum + pair[i], 0)) : '–';
     });
     $('[data-t="detail"]', el).innerHTML = tripResultHtml(t, trip);
   });
@@ -378,7 +384,8 @@ function summaryHtml(c) {
 
   const row = (name, cells, cls = '') => `<tr class="${cls}"><th scope="row" class="max-w-0 w-full"><span class="flex items-center gap-2">${name}</span></th>
     ${cells.map(v => `<td>${v}</td>`).join('')}</tr>`;
-  const shareOf = p => (c.totalIncome && p ? fmt(p) : '–');
+  const none = '<span class="font-normal text-neutral-400">–</span>';
+  const shareOf = p => (c.totalIncome && p ? fmt(p) : none);
 
   const headline = !c.totalIncome ? 'Add your incomes to see how the costs split.'
     : over ? `Your costs are ${fmt(-c.left)} more than your total income, so the chart shows costs only.`
@@ -397,8 +404,8 @@ function summaryHtml(c) {
       `<th class="pl-2 whitespace-nowrap"><span class="ml-auto block max-w-20 truncate">${h}</span></th>`).join('')}</tr></thead>
     <tbody>
       ${state.groups.map((g, i) => row(`${dot(colourAt(i))}<span class="truncate">${esc(g.name || 'Unnamed group')}</span>`,
-        [c.groups[i].joint ? fmtPct(c.groups[i].jointPct) : '–', ...c.groups[i].shares.map(shareOf)])).join('')}
-      ${row('All costs', [c.jointPct ? fmtPct(c.jointPct) : '–', ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
+        [c.groups[i].joint && c.totalIncome ? fmtPct(c.groups[i].jointPct) : none, ...c.groups[i].shares.map(shareOf)])).join('')}
+      ${row('All costs', ['', ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
     </tbody>
   </table>
   <p class="mt-2 text-xs text-neutral-600">Joint costs are split in proportion to income.</p>`;

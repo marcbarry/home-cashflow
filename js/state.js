@@ -16,8 +16,9 @@ function thisMonth() {
 // owner is 'joint', or 'p0' / 'p1' when only the first or second person pays
 const newItem = (name = '') => ({ id: newId(), name, cost: null, date: '', unsure: false, kind: 'fixed', owner: 'joint' });
 const newExtra = () => ({ id: newId(), name: '', cost: null });
-// start and end are the days you leave and get back, who is 'both', 'p0' or 'p1', and skip holds the ids of discretionary costs dropped for that holiday
-const newTrip = () => ({ id: newId(), name: '', start: '', end: '', who: 'both', flights: null, hotels: null, transport: null, extras: [], skip: [] });
+// start and end are the days you leave and get back, who is 'both', 'p0' or 'p1', and away maps a discretionary
+// cost's id to 'full', 'home' or 'skip'. Costs not in it use the default from awayMode()
+const newTrip = () => ({ id: newId(), name: '', start: '', end: '', who: 'both', flights: null, hotels: null, transport: null, extras: [], away: {} });
 
 function starterState() {
   return {
@@ -70,6 +71,13 @@ function clean(raw) {
   }));
   const itemIds = new Set(groups.flatMap(g => g.items).map(it => it.id));
 
+  // Older plans have a list of skipped costs instead.
+  const awayChoices = t => {
+    const entries = t.away && typeof t.away === 'object' ? Object.entries(t.away)
+      : (Array.isArray(t.skip) ? t.skip : []).map(id => [id, 'skip']);
+    return Object.fromEntries(entries.filter(([id, mode]) => itemIds.has(id) && ['full', 'home', 'skip'].includes(mode)));
+  };
+
   // Plans saved by the single-holiday version have one trip, with its skipped costs marked on the items.
   let trips = list(raw.trips);
   const old = raw.trip;
@@ -91,7 +99,7 @@ function clean(raw) {
       who: ['p0', 'p1'].includes(t.who) ? t.who : 'both',
       flights: money(t.flights), hotels: money(t.hotels), transport: money(t.transport),
       extras: list(t.extras).map(x => ({ id: keepId(x.id), name: text(x.name), cost: money(x.cost) })),
-      skip: (Array.isArray(t.skip) ? t.skip : []).filter(id => itemIds.has(id))
+      away: awayChoices(t)
     }))
   };
 }

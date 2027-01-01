@@ -33,9 +33,7 @@ document.addEventListener('input', e => {
       if (value === undefined) return;           // keep the last good date
       target[field] = value;
     } else if (field === 'away') {
-      const id = el.closest('[data-choice]').dataset.choice;
-      target.skip = target.skip.filter(x => x !== id);
-      if (el.value === 'skip') target.skip.push(id);
+      target.away[el.closest('[data-choice]').dataset.choice] = el.value;
     } else if (el.type === 'checkbox') {
       target[field] = el.checked;
       el.closest('.item').classList.toggle('unsure', el.checked);
@@ -164,7 +162,7 @@ document.addEventListener('click', async e => {
     case 'copy-trip': {
       const from = tripOf(btn);
       const t = from
-        ? { ...from, id: newId(), name: `${from.name || 'Holiday'} (copy)`, skip: [...from.skip], extras: from.extras.map(x => ({ ...x, id: newId() })) }
+        ? { ...from, id: newId(), name: `${from.name || 'Holiday'} (copy)`, away: { ...from.away }, extras: from.extras.map(x => ({ ...x, id: newId() })) }
         : newTrip();
       state.trips.splice(from ? state.trips.indexOf(from) + 1 : state.trips.length, 0, t);
       openTrips.add(t.id);

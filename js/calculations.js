@@ -46,7 +46,6 @@ function calculate(s) {
   return {
     totalIncome, groups, people, costs,
     unsure: add(g => g.unsure),
-    jointPct: totalIncome ? add(g => g.joint) / totalIncome : null,
     left: totalIncome - costs
   };
 }
@@ -78,12 +77,20 @@ function tripMonths(s, t) {
 
 const isGoing = (trip, i) => trip.who === 'both' || trip.who === `p${i}`;
 
-// What one discretionary cost comes to over the months of a holiday. A personal cost falls with its
-// owner's days at home. A joint cost only falls on days when nobody is home.
-function costWhenAway(item, trip, months) {
-  if (trip.skip.includes(item.id)) return 0;
-  const empty = item.owner === 'joint' ? trip.who === 'both' : isGoing(trip, item.owner === 'p0' ? 0 : 1);
-  return months.reduce((sum, m) => sum + Math.round(pence(item.cost) * (empty ? m.home : m.days) / m.days), 0);
+// How a discretionary cost is treated during a holiday. Unless chosen, it is paid only for days at home,
+// except that a joint cost is paid in full when one person is still there.
+const awayMode = (item, trip) => trip.away[item.id] || (item.owner === 'joint' && trip.who !== 'both' ? 'full' : 'home');
+
+// What each person pays towards one discretionary cost over the months of a holiday.
+// Only people who are going pay less for their days away.
+function costWhenAway(item, trip, months, incomes) {
+  const mode = awayMode(item, trip);
+  if (mode === 'skip') return [0, 0];
+  const over = daysPaid => shareOut([item], incomes, () =>
+    months.reduce((sum, m) => sum + Math.round(pence(item.cost) * daysPaid(m) / m.days), 0)).shares;
+  const full = over(m => m.days);
+  const home = over(m => m.home);
+  return [0, 1].map(i => (mode === 'home' && isGoing(trip, i) ? home[i] : full[i]));
 }
 
 // Covers every month the holiday touches: income and fixed costs count once for each of them.
@@ -98,10 +105,14 @@ function calculateTrip(s, t) {
   const items = s.groups.flatMap(g => g.items);
   const cost = pence(t.flights) + pence(t.hotels) + pence(t.transport) + sum(t.extras, x => pence(x.cost));
 
+  // Each discretionary cost is split by itself, so the amounts listed on the page add up to the total.
+  const choices = new Map(items.filter(it => it.kind === 'discretionary')
+    .map(it => [it.id, costWhenAway(it, t, months, incomes)]));
+
   // Costs are split as they are in the main plan. A trip for two is joint, and a trip for one is paid by whoever goes.
   const shares = {
     fixed: shareOut(items.filter(it => it.kind === 'fixed'), incomes, it => pence(it.cost) * months.length).shares,
-    discretionary: shareOut(items.filter(it => it.kind === 'discretionary'), incomes, it => costWhenAway(it, t, months)).shares,
+    discretionary: [0, 1].map(i => sum([...choices.values()], pair => pair[i])),
     cost: shareOut([{ owner: t.who === 'both' ? 'joint' : t.who }], incomes, () => cost).shares
   };
   const living = s.people.map((p, i) => pence(p.daily) * (isGoing(t, i) ? homeDays : allDays));
@@ -110,7 +121,7 @@ function calculateTrip(s, t) {
   // Spending money away comes only from the people going.
   const going = [0, 1].filter(i => isGoing(t, i));
   return {
-    months, nights: tripNights(t), homeDays, incomes, shares, living, cost, left, going,
+    months, nights: tripNights(t), homeDays, incomes, shares, choices, living, cost, left, going,
     goingIncome: sum(going, i => incomes[i]), goingLeft: sum(going, i => left[i])
   };
 }
