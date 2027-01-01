@@ -16,6 +16,29 @@ function parseMoney(text) {
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : undefined;
 }
 
+// Dates are stored as yyyy-mm-dd and shown as dd/mm/yyyy, in a text field so they can be copied and pasted.
+const showDate = iso => iso.split('-').reverse().join('/');
+
+// Reads 1/12/2026, 01-12-26, 2026-12-01 or 1 Dec 2026, ignoring any time after it.
+// Returns '' for blank, undefined for something that isn't a date.
+function parseDate(text) {
+  const t = text.trim().toLowerCase().replace(/[t,\s]+\d{1,2}:\d{2}.*$/, '');
+  if (t === '') return '';
+  let d, m, y, match;
+  if ((match = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) [, y, m, d] = match;
+  else if ((match = t.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/))) [, d, m, y] = match;
+  else if ((match = t.match(/^(\d{1,2})[- ]([a-z]{3,9})[- ,]+(\d{4}|\d{2})$/))) {
+    [, d, m, y] = match;
+    const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+    m = months.findIndex(name => name.startsWith(m) || (m === 'sept' && name === 'september')) + 1;
+  } else return undefined;
+  [d, m, y] = [d, m, y].map(Number);
+  if (y < 100) y += 2000;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (y < 1900 || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return undefined;      // such as 31 February
+  return date.toISOString().slice(0, 10);
+}
+
 // ---------------------------------------------------------------- Pie chart
 
 const COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
@@ -60,112 +83,106 @@ const dot = colour => `<span class="inline-block size-2.5 shrink-0 rounded-full"
 // ---------------------------------------------------------------- Build the inputs
 // Runs when something is added or removed. Typing only triggers update(), so focus is never lost.
 
+const icon = name => `<svg class="size-3.5" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+
+const moneyInput = (attrs, value, label) => `<span class="money block"><input class="field figure" inputmode="decimal"
+  autocomplete="off" data-money ${attrs} value="${showMoney(value)}" placeholder="0" aria-label="${label}"></span>`;
+
 function build() {
   $('#days').value = state.days;
+  $('#people').innerHTML = peopleHtml();
 
-  $('#incomes').innerHTML = state.people.map((p, i) => `
-    <div class="card space-y-3">
-      <input class="field font-medium" data-person="${i}" data-field="name" value="${esc(p.name)}"
-             placeholder="Person ${i + 1}" aria-label="Name of person ${i + 1}">
-      <div class="money"><input class="field" inputmode="decimal" autocomplete="off" data-money data-person="${i}" data-field="income"
-           value="${showMoney(p.income)}" placeholder="0" aria-label="Monthly income after tax, person ${i + 1}"></div>
-    </div>`).join('') + `
-    <div class="card flex flex-col justify-between gap-3">
-      <p class="text-sm text-neutral-600">Total monthly income</p>
-      <p class="text-2xl font-semibold" data-out="totalIncome"></p>
-    </div>`;
-
-  $('#groups').innerHTML = state.groups.map(groupHtml).join('') ||
-    '<p class="card text-sm text-neutral-600">No groups yet. Add one to start listing your costs.</p>';
-
-  $('#left').innerHTML = state.people.map((p, i) => `
-    <div class="card">
-      <h3 class="font-semibold" data-out="name${i}"></h3>
-      <dl class="mt-4 space-y-3 text-sm">
-        <div class="flex justify-between gap-4"><dt class="text-neutral-600">Income</dt><dd class="whitespace-nowrap tabular-nums" data-out="income${i}"></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-neutral-600">Joint costs</dt><dd class="whitespace-nowrap tabular-nums" data-out="joint${i}"></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-neutral-600">Costs only you pay</dt><dd class="whitespace-nowrap tabular-nums" data-out="personal${i}"></dd></div>
-        <div class="flex justify-between gap-4 border-t border-neutral-200 pt-3 font-medium"><dt>Available after costs</dt><dd class="whitespace-nowrap tabular-nums" data-out="available${i}"></dd></div>
-        <div class="flex items-center justify-between gap-4">
-          <dt class="flex items-center gap-2 text-neutral-600">
-            <span class="money block w-24"><input class="field" inputmode="decimal" autocomplete="off" data-money data-person="${i}" data-field="daily"
-              value="${showMoney(p.daily)}" placeholder="0" aria-label="Daily spending money, person ${i + 1}"></span>
-            <span>a day × <span data-out="days"></span></span>
-          </dt>
-          <dd class="whitespace-nowrap tabular-nums" data-out="lifestyle${i}"></dd>
-        </div>
-        <div class="flex items-end justify-between gap-4 border-t border-neutral-200 pt-4">
-          <dt><span class="font-medium">Free cashflow</span><span class="block text-neutral-600" data-out="freeNote${i}"></span></dt>
-          <dd class="text-2xl font-semibold" data-out="free${i}"></dd>
-        </div>
-      </dl>
-    </div>`).join('');
+  $('#groups').innerHTML = state.groups.length ? `
+    <div class="row hidden! text-xs text-neutral-600 lg:mr-24 lg:grid!" aria-hidden="true">
+      <span>Cost</span><span class="pr-1.5 text-right">A month</span><span></span>
+      <span class="pl-1.5">Paid by</span><span>Type</span><span class="pl-1.5">Confirmed</span><span class="-mx-1 text-center whitespace-nowrap">Not sure</span><span></span>
+    </div>${state.groups.map(groupHtml).join('')}`
+    : '<p class="py-2 text-neutral-600">No groups yet. Add one to start listing your costs.</p>';
 
   buildTrips();
   update();
 }
 
-const moneyInput = (attrs, value, label) => `<div class="money w-32 shrink-0"><input class="field" inputmode="decimal"
-  autocomplete="off" data-money ${attrs} value="${showMoney(value)}" placeholder="0" aria-label="${label}"></div>`;
+function peopleHtml() {
+  const row = (label, key, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>
+    ${['0', '1', 'Total'].map(k => `<td data-out="${key}${k}"></td>`).join('')}</tr>`;
+  const inputRow = (label, field, aria, total) => `<tr><th scope="row">${label}</th>
+    ${state.people.map((p, i) => `<td>${moneyInput(`data-person="${i}" data-field="${field}"`, p[field], `${aria}, person ${i + 1}`)}</td>`).join('')}
+    <td data-out="${total}"></td></tr>`;
+
+  return `<table class="sums table-fixed">
+    <colgroup><col><col class="w-[25%]"><col class="w-[25%]"><col class="w-[25%]"></colgroup>
+    <thead><tr><th></th>
+      ${state.people.map((p, i) => `<th class="pl-2"><input class="field text-right font-medium" data-person="${i}" data-field="name"
+        value="${esc(p.name)}" placeholder="Person ${i + 1}" aria-label="Name of person ${i + 1}"></th>`).join('')}
+      <th>Total</th></tr></thead>
+    <tbody>
+      ${inputRow('Income', 'income', 'Monthly income after tax', 'incomeTotal')}
+      ${row('Joint costs', 'joint')}
+      ${row('Own costs', 'personal')}
+      ${row('After costs', 'available', 'rule strong')}
+      ${inputRow('Spend a day', 'daily', 'Daily spending money', 'dailyTotal')}
+      ${row('<span data-out="days"></span>', 'lifestyle')}
+      ${row('Free cashflow', 'free', 'rule strong')}
+    </tbody></table>
+    <p class="mt-1 text-red-700" data-out="freeNote"></p>`;
+}
 
 function buildTrips() {
   $('#trips').innerHTML = state.trips.map(tripHtml).join('') ||
-    '<p class="card text-sm text-neutral-600">No holidays yet. Add a few to compare what each would leave you to spend.</p>';
+    '<p class="border-t border-neutral-200 py-3 text-neutral-600">No holidays yet. Add a few to compare what each would leave you to spend.</p>';
 }
 
 function tripHtml(t) {
-  const line = (field, label) => `<div class="flex items-center justify-between gap-3 text-sm">
+  const line = (field, label) => `<div class="grid grid-cols-[minmax(0,1fr)_6rem] items-center">
     <span>${label}</span>${moneyInput(`data-field="${field}"`, t[field], label)}</div>`;
   const choices = discretionaryItems().map(it => `
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-choice="${it.id}">
-      <span class="min-w-0 flex-1 basis-full truncate sm:basis-28" data-c="name"></span>
-      <select class="field w-46!" data-field="away" aria-label="While away">
+    <div class="grid grid-cols-[minmax(0,1fr)_9.5rem_4.5rem] items-center gap-2" data-choice="${it.id}">
+      <span class="truncate" data-c="name"></span>
+      <select class="field" data-field="away" aria-label="While away">
         <option value="reduce">Days at home only</option>
         <option value="skip" ${t.skip.includes(it.id) ? 'selected' : ''}>Skip this month</option>
       </select>
-      <span class="ml-auto w-20 text-right tabular-nums" data-c="cost"></span>
+      <span class="pr-1.5 text-right tabular-nums" data-c="cost"></span>
     </div>`).join('') ||
-    '<p class="text-sm text-neutral-600">None yet. Change a cost from Fixed to Discretionary and it will appear here.</p>';
+    '<p class="text-neutral-600">None yet. Switch a cost to discretionary (the cup icon) and it will appear here.</p>';
 
   return `
-  <details class="group rounded-xl border border-neutral-200 bg-white" data-trip="${t.id}" ${openTrips.has(t.id) ? 'open' : ''}>
-    <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-6 gap-y-1 rounded-xl px-5 py-4 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600">
-      <span class="flex min-w-0 flex-1 basis-full items-center gap-3 font-semibold sm:basis-40">
-        <span class="text-neutral-500 transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+  <details class="group border-t border-neutral-200" data-trip="${t.id}" ${openTrips.has(t.id) ? 'open' : ''}>
+    <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-5 rounded py-2 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+      <span class="flex min-w-0 flex-1 basis-full items-center gap-2 font-semibold sm:basis-40">
+        <span class="text-neutral-500 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">›</span>
         <span class="truncate" data-t="name"></span></span>
-      <span class="text-sm text-neutral-600 sm:w-20 sm:text-right" data-t="nights"></span>
-      <span class="text-sm tabular-nums text-neutral-600 sm:w-36 sm:text-right">Costs <span data-t="cost"></span></span>
-      <span class="ml-auto text-right font-semibold tabular-nums sm:w-48" data-t="result"></span>
+      <span class="pl-4 text-neutral-600 sm:w-20 sm:text-right" data-t="nights"></span>
+      <span class="tabular-nums text-neutral-600 sm:w-32 sm:text-right">Costs <span data-t="cost"></span></span>
+      <span class="ml-auto text-right font-semibold tabular-nums sm:w-36" data-t="result"></span>
     </summary>
-    <div class="border-t border-neutral-200 p-5">
-      <div class="grid items-start gap-x-10 gap-y-8 md:grid-cols-2">
-        <div>
-          <div class="flex gap-3">
-            <label class="min-w-0 flex-1 text-sm text-neutral-600">Destination
-              <input class="field mt-1 font-medium" data-field="name" value="${esc(t.name)}" placeholder="Where to?"></label>
-            <label class="w-24 text-sm text-neutral-600">Nights away
-              <input class="field mt-1 text-right tabular-nums" inputmode="numeric" autocomplete="off" data-field="nights" data-nights
+    <div class="grid items-start gap-x-10 gap-y-6 pt-2 pb-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div>
+        <div class="space-y-1">
+          <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2 text-xs text-neutral-600">
+            <label>Destination
+              <input class="field tinted font-medium" data-field="name" value="${esc(t.name)}" placeholder="Where to?"></label>
+            <label class="text-right">Nights away
+              <input class="field figure" inputmode="numeric" autocomplete="off" data-field="nights" data-nights
                      value="${t.nights ?? ''}" placeholder="0"></label>
           </div>
-          <div class="mt-5 space-y-2">
-            ${line('flights', 'Flights')}${line('hotels', 'Hotels, whole stay')}${line('transport', 'Transport, return')}
-            ${t.extras.map(x => `<div class="flex items-center gap-2" data-extra="${x.id}">
-              <input class="field min-w-0 flex-1" data-field="name" value="${esc(x.name)}" placeholder="Extra" aria-label="Extra name">
-              <button type="button" class="btn px-2 text-neutral-500" data-act="delete-extra" title="Delete extra" aria-label="Delete extra">✕</button>
-              ${moneyInput('data-field="cost"', x.cost, 'Extra cost')}</div>`).join('')}
-          </div>
-          <button type="button" class="btn -ml-2.5 mt-2" data-act="add-extra">Add extra</button>
+          ${line('flights', 'Flights')}${line('hotels', 'Hotels, whole stay')}${line('transport', 'Transport, return')}
+          ${t.extras.map(x => `<div class="grid grid-cols-[minmax(0,1fr)_1.5rem_6rem] items-center gap-x-2" data-extra="${x.id}">
+            <input class="field tinted" data-field="name" value="${esc(x.name)}" placeholder="Extra" aria-label="Extra name">
+            <button type="button" class="btn btn-x" data-act="delete-extra" title="Delete extra" aria-label="Delete extra">${icon('delete')}</button>
+            ${moneyInput('data-field="cost"', x.cost, 'Extra cost')}</div>`).join('')}
         </div>
-        <div>
-          <h3 class="font-semibold">Discretionary costs that month</h3>
-          <p class="mt-1 text-sm text-neutral-600">Pay only for the days you're home, or skip a cost altogether.</p>
-          <div class="mt-4 space-y-3">${choices}</div>
-        </div>
+        <button type="button" class="btn mt-1.5" data-act="add-extra">${icon('add')}Add extra</button>
+        <h3 class="mt-4 font-semibold">Discretionary costs that month</h3>
+        <div class="mt-1 space-y-0.5">${choices}</div>
       </div>
-      <div class="mt-6 border-t border-neutral-200 pt-6" data-t="detail"></div>
-      <div class="mt-4 flex justify-end gap-2">
-        <button type="button" class="btn" data-act="copy-trip">Duplicate</button>
-        <button type="button" class="btn text-neutral-500" data-act="delete-trip">Delete holiday</button>
+      <div>
+        <div data-t="detail"></div>
+        <div class="mt-3 flex justify-end gap-2">
+          <button type="button" class="btn" data-act="copy-trip">${icon('copy')}Duplicate</button>
+          <button type="button" class="btn" data-act="delete-trip">${icon('delete')}Delete holiday</button>
+        </div>
       </div>
     </div>
   </details>`;
@@ -173,53 +190,45 @@ function tripHtml(t) {
 
 function groupHtml(g) {
   return `
-  <article class="card" data-group="${g.id}">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="w-full sm:w-64"><input class="field font-medium" data-field="group-name" value="${esc(g.name)}" placeholder="Group name" aria-label="Group name"></div>
-      <div class="flex items-baseline gap-3 text-sm text-neutral-600">
-        <span data-g="split"></span>
-        <span class="text-lg font-semibold text-neutral-900" data-g="total"></span>
+  <article class="grid items-center gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,1fr)_5rem]" data-group="${g.id}">
+    <div class="min-w-0 self-start">
+      <div class="row border-b border-neutral-300 pb-0.5">
+        <div class="min-w-0 flex-1 basis-40"><input class="field -ml-1.5 text-sm! font-semibold" data-field="group-name" value="${esc(g.name)}" placeholder="Group name" aria-label="Group name"></div>
+        <span class="pr-1.5 text-right text-sm font-semibold whitespace-nowrap tabular-nums" data-g="total"></span>
+        <span class="order-1 basis-full text-neutral-600 lg:order-none lg:col-span-5 lg:pl-3" data-g="split"></span>
+        <button type="button" class="btn btn-x" data-act="delete-group" title="Delete group" aria-label="Delete group">${icon('delete')}</button>
       </div>
+      <div class="mt-0.5 space-y-px">${g.items.map(itemHtml).join('') || '<p class="py-1 text-neutral-600">No costs in this group yet.</p>'}</div>
+      <button type="button" class="btn mt-1 ml-auto flex!" data-act="add-item">${icon('add')}Add cost</button>
     </div>
-    <div class="mt-4 grid gap-6 md:grid-cols-[1fr_9rem]">
-      <div>
-        ${g.items.length ? `<div class="hidden gap-2 px-[9px] pb-1 text-xs text-neutral-600 xl:flex" aria-hidden="true">
-          <span class="w-2.5"></span><span class="flex-1">Cost</span><span class="w-28 text-right">A month</span><span class="w-12"></span>
-          <span class="w-28">Paid by</span><span class="w-34">Type</span><span class="w-36">Confirmed</span><span class="w-28"></span></div>` : ''}
-        <div class="space-y-1">${g.items.map(itemHtml).join('') || '<p class="px-2 text-sm text-neutral-600">No costs in this group yet.</p>'}</div>
-        <div class="mt-3 flex flex-wrap justify-between gap-2">
-          <button type="button" class="btn" data-act="add-item">Add cost</button>
-          <button type="button" class="btn text-neutral-500" data-act="delete-group">Delete group</button>
-        </div>
-      </div>
-      <div class="mx-auto w-36"><div data-g="pie"></div>
-        <p class="mt-3 text-center text-xs text-neutral-600" data-g="unsure"></p></div>
+    <div class="flex items-center gap-4 lg:block">
+      <div class="w-20" data-g="pie"></div>
+      <p class="text-xs text-neutral-600 lg:mt-1.5 lg:text-center" data-g="unsure"></p>
     </div>
   </article>`;
 }
 
-function itemHtml(it, i) {
+function itemHtml(it) {
   return `
-  <div class="item ${it.unsure ? 'unsure' : ''}" data-item="${it.id}">
-    <div class="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-      ${dot(colourAt(i))}
-      <div class="min-w-0 flex-1 basis-32"><input class="field" data-field="name" value="${esc(it.name)}" placeholder="What is it?" aria-label="Cost name"></div>
-      <div class="money w-28"><input class="field" inputmode="decimal" autocomplete="off" data-money data-field="cost" value="${showMoney(it.cost)}" placeholder="0" aria-label="Monthly cost"></div>
-      <span class="order-1 w-12 text-right text-xs tabular-nums text-neutral-600 sm:order-none" data-i="pct" title="Share of this group"></span>
-      <select class="field w-28! truncate" data-field="owner" aria-label="Paid by">
-        ${[['joint', 'Joint'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
-          `<option value="${v}" ${it.owner === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
-      </select>
-      <select class="field w-34!" data-field="kind" aria-label="Fixed or discretionary">
-        <option value="fixed" ${it.kind === 'fixed' ? 'selected' : ''}>Fixed</option>
-        <option value="discretionary" ${it.kind === 'discretionary' ? 'selected' : ''}>Discretionary</option>
-      </select>
-      <label class="flex items-center gap-1.5 text-xs text-neutral-600"><span class="xl:sr-only">Confirmed</span>
-        <input type="date" class="field w-36!" data-field="date" value="${it.date}"></label>
-      <label class="flex w-18 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-neutral-600">
-        <input type="checkbox" class="size-4 accent-amber-600" data-field="unsure" ${it.unsure ? 'checked' : ''}>Not sure</label>
-      <button type="button" class="btn order-2 ml-auto w-8 px-2 text-neutral-500 sm:order-none" data-act="delete-item" title="Delete cost" aria-label="Delete cost">✕</button>
-    </div>
+  <div class="row item ${it.unsure ? 'unsure' : ''}" data-item="${it.id}">
+    <div class="min-w-0 flex-1 basis-32"><input class="field -ml-1.5" data-field="name" value="${esc(it.name)}" placeholder="What is it?" aria-label="Cost name"></div>
+    <div class="w-21">${moneyInput('data-field="cost"', it.cost, 'Monthly cost')}</div>
+    <span class="hidden text-right text-xs text-neutral-600 tabular-nums lg:block" data-i="pct" title="Share of this group"></span>
+    <span class="order-1 basis-full lg:hidden"></span>
+    <select class="field order-2 -ml-1.5 w-18! lg:ml-0 lg:order-none lg:w-full!" data-field="owner" aria-label="Paid by">
+      ${[['joint', 'Joint'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
+        `<option value="${v}" ${it.owner === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+    </select>
+    <span class="toggle order-2 lg:order-none" role="radiogroup" aria-label="Fixed or discretionary">
+      ${[['fixed', 'Fixed'], ['discretionary', 'Discretionary']].map(([v, label]) => `<label title="${label}">
+        <input type="radio" class="sr-only" name="kind-${it.id}" value="${v}" data-field="kind" aria-label="${label}" ${it.kind === v ? 'checked' : ''}>
+        <svg class="size-4" aria-hidden="true"><use href="#icon-${v}"/></svg></label>`).join('')}
+    </span>
+    <input class="field order-2 w-22! tabular-nums lg:order-none lg:w-full!" data-field="date" data-date value="${showDate(it.date)}"
+           placeholder="dd/mm/yyyy" autocomplete="off" title="When you last confirmed this cost (dd/mm/yyyy)" aria-label="Last confirmed">
+    <label class="order-2 flex cursor-pointer items-center justify-center lg:order-none lg:h-7" title="Not sure about this cost">
+      <input type="checkbox" class="size-3.5 cursor-pointer accent-amber-600" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}><span class="ml-1 text-xs text-neutral-600 lg:hidden" aria-hidden="true">Unsure</span></label>
+    <button type="button" class="btn btn-x" data-act="delete-item" title="Delete cost" aria-label="Delete cost">${icon('delete')}</button>
   </div>`;
 }
 
@@ -229,22 +238,24 @@ function update() {
   const c = calculate(state);
   const out = (key, text, negative = false) => document.querySelectorAll(`[data-out="${key}"]`).forEach(el => {
     el.textContent = text;
-    el.classList.toggle('text-red-700', negative);
+    el.classList.toggle('text-red-700!', negative);
   });
+  // One row of the month table: a figure for each person, then the total.
+  const outRow = (key, sign = 1) => {
+    const pair = c.people.map(p => sign * p[key]);
+    [...pair, pair[0] + pair[1]].forEach((v, i) => out(key + (i === 2 ? 'Total' : i), fmt(v || 0), sign > 0 && v < 0));
+  };
 
-  out('totalIncome', fmt(c.totalIncome));
-  out('days', `${state.days} days`);
-  c.people.forEach((p, i) => {
-    out(`name${i}`, personName(i));
-    out(`income${i}`, fmt(p.income));
-    out(`joint${i}`, fmt(-p.joint || 0));
-    out(`personal${i}`, fmt(-p.personal || 0));
-    document.querySelectorAll(`[data-field="owner"] option[value="p${i}"]`).forEach(o => { o.textContent = personName(i); });
-    out(`available${i}`, fmt(p.available), p.available < 0);
-    out(`lifestyle${i}`, fmt(-p.lifestyle || 0));
-    out(`free${i}`, fmt(p.free), p.free < 0);
-    out(`freeNote${i}`, p.free < 0 ? 'Short this month' : 'Not allocated to anything');
-  });
+  out('incomeTotal', fmt(c.totalIncome));
+  out('dailyTotal', fmt(pence(state.people[0].daily) + pence(state.people[1].daily)));
+  out('days', `For ${state.days} days`);
+  outRow('joint', -1);
+  outRow('personal', -1);
+  outRow('available');
+  outRow('lifestyle', -1);
+  outRow('free');
+  out('freeNote', c.people.map((p, i) => (p.free < 0 ? `${personName(i)} is ${fmt(-p.free)} short this month.` : '')).filter(Boolean).join(' '));
+  [0, 1].forEach(i => document.querySelectorAll(`[data-field="owner"] option[value="p${i}"]`).forEach(o => { o.textContent = personName(i); }));
 
   state.groups.forEach((g, gi) => {
     const el = $(`[data-group="${g.id}"]`);
@@ -254,12 +265,14 @@ function update() {
       ...gc.personal.map((v, i) => (v ? `${fmt(v)} from ${personName(i)} only` : ''))
     ].filter(Boolean).join(' + ');
     $('[data-g="total"]', el).textContent = fmt(gc.total);
-    $('[data-g="unsure"]', el).textContent = gc.unsure ? `${fmt(gc.unsure)} is uncertain (striped)` : '';
+    $('[data-g="unsure"]', el).textContent = gc.unsure ? `${fmt(gc.unsure)} uncertain` : '';
     $('[data-g="pie"]', el).innerHTML = pie(foldSlices(g.items.map((it, i) => ({
       label: it.name || 'Unnamed cost', value: pence(it.cost), colour: colourAt(i), striped: it.unsure
     }))), `${g.name || 'Group'} costs by item`);
     g.items.forEach(it => {
-      $(`[data-item="${it.id}"] [data-i="pct"]`, el).textContent = gc.total ? fmtPct(pence(it.cost) / gc.total) : '';
+      const row = $(`[data-item="${it.id}"]`, el);
+      row.classList.toggle('zero', !pence(it.cost));
+      $('[data-i="pct"]', row).textContent = gc.total ? fmtPct(pence(it.cost) / gc.total) : '';
     });
   });
 
@@ -289,7 +302,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function tripResultHtml(t, trip) {
   if (!t.totalIncome || !t.nights) {
-    return `<p class="text-sm text-neutral-600">${t.totalIncome ? 'Add the number of nights' : 'Add your incomes'} to see whether the trip fits your budget.</p>`;
+    return `<p class="text-neutral-600">${t.totalIncome ? 'Add the number of nights' : 'Add your incomes'} to see whether the trip fits your budget.</p>`;
   }
   const over = t.totalLeft < 0;
   const perDay = Math.floor(t.totalLeft / t.nights);
@@ -305,24 +318,23 @@ function tripResultHtml(t, trip) {
   if (!over && perDay < usual) notes.push(`That's less than the ${fmt(usual)} a day you allow yourselves at home.`);
   if (!over && short >= 0) notes.push(`${esc(personName(short))} would be ${fmt(-t.left[short])} short, so ${esc(personName(1 - short))} would need to cover that.`);
 
-  const row = (label, pair, cls = '') => `<tr class="border-t border-neutral-200 ${cls}">
-    <th scope="row" class="py-2.5 text-left ${cls ? '' : 'font-normal'}">${label}</th>
-    ${[...pair, pair[0] + pair[1]].map(v => `<td class="whitespace-nowrap py-2.5 pl-2 text-right tabular-nums sm:pl-4 ${v < 0 && cls ? 'text-red-700' : ''}">${fmt(v)}</td>`).join('')}</tr>`;
+  const row = (label, pair, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>
+    ${[...pair, pair[0] + pair[1]].map(v => `<td class="${v < 0 && cls ? 'text-red-700!' : ''}">${fmt(v)}</td>`).join('')}</tr>`;
   const minus = pair => pair.map(v => -v || 0);
 
   return `
-    <p class="text-2xl font-semibold ${over ? 'text-red-700' : ''}">${headline}</p>
-    <p class="mt-1 max-w-2xl text-sm text-neutral-600">${notes.join(' ')}</p>
-    <div class="mt-5 overflow-x-auto"><table class="w-full text-[11px] sm:text-sm">
-      <thead><tr class="text-neutral-600"><th class="pb-2.5 text-left font-normal">${count(t.nights, 'night')} away, ${count(t.homeDays, 'day')} at home</th>
-        ${[esc(personName(0)), esc(personName(1)), 'Total'].map(h => `<th class="pb-2.5 pl-2 text-right font-normal sm:pl-4">${h}</th>`).join('')}</tr></thead>
+    <p class="text-lg font-semibold tracking-tight ${over ? 'text-red-700' : ''}">${headline}</p>
+    <p class="text-neutral-600">${notes.join(' ')}</p>
+    <div class="mt-2 overflow-x-auto"><table class="sums">
+      <thead><tr><th>${count(t.homeDays, 'day')} at home</th>
+        ${[esc(personName(0)), esc(personName(1)), 'Total'].map(h => `<th class="pl-2">${h}</th>`).join('')}</tr></thead>
       <tbody>
         ${row('Income', t.incomes)}
         ${row('Fixed costs', minus(t.shares.fixed))}
         ${row('Discretionary costs', minus(t.shares.discretionary))}
-        ${row('Daily spending at home', minus(t.living))}
+        ${row('Spending at home', minus(t.living))}
         ${row('Trip cost', minus(t.shares.cost))}
-        ${row('Left to spend while away', t.left, 'font-semibold')}
+        ${row('Left while away', t.left, 'rule strong')}
       </tbody></table></div>`;
 }
 
@@ -333,33 +345,30 @@ function summaryHtml(c) {
   })));
   if (c.totalIncome && c.left > 0) slices.push({ label: 'Left over', value: c.left, colour: UNALLOCATED });
 
-  const row = (name, pct, a, b, total, cls = '') => `
-    <tr class="border-t border-neutral-200 ${cls}">
-      <th scope="row" class="py-2.5 text-left ${cls.includes('font-semibold') ? '' : 'font-normal'}"><span class="flex items-center gap-2">${name}</span></th>
-      ${[pct, a, b, total].map(v => `<td class="py-2.5 pl-2 sm:pl-4 text-right tabular-nums whitespace-nowrap">${v}</td>`).join('')}
-    </tr>`;
+  const row = (name, cells, cls = '') => `<tr class="${cls}"><th scope="row" class="max-w-0 w-full"><span class="flex items-center gap-2">${name}</span></th>
+    ${cells.map(v => `<td>${v}</td>`).join('')}</tr>`;
   const shareOf = p => (c.totalIncome ? fmt(p) : '–');
-  const head = ['Joint % of income', esc(personName(0)), esc(personName(1)), 'Total'];
 
-  const note = !c.totalIncome ? 'Add your incomes to see how the costs split.'
+  const headline = !c.totalIncome ? 'Add your incomes to see how the costs split.'
     : over ? `Your costs are ${fmt(-c.left)} more than your total income, so the chart shows costs only.`
-    : c.unsure ? `${fmt(c.unsure)} of these costs is uncertain.` : '';
+    : `Costs take ${fmt(c.costs)}, or ${fmtPct(c.costs / c.totalIncome)} of your total income.`;
 
   return `
-  <div class="grid items-center gap-8 md:grid-cols-[12rem_1fr]">
-    <div class="mx-auto w-48">${c.totalIncome ? pie(slices, 'Each group as a share of total income') : pie([], '')}</div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-[11px] sm:text-sm">
-        <thead><tr class="text-neutral-600"><th class="pb-2.5 text-left font-normal">Group</th>
-          ${head.map(h => `<th class="pb-2.5 pl-2 sm:pl-4 text-right font-normal">${h}</th>`).join('')}</tr></thead>
-        <tbody>
-          ${state.groups.map((g, i) => row(dot(colourAt(i)) + esc(g.name || 'Unnamed group'), c.groups[i].joint ? fmtPct(c.groups[i].jointPct) : '–',
-              shareOf(c.groups[i].shares[0]), shareOf(c.groups[i].shares[1]), fmt(c.groups[i].total))).join('')}
-          ${row('All costs', fmtPct(c.jointPct), shareOf(c.people[0].contribution), shareOf(c.people[1].contribution), fmt(c.costs), 'font-semibold')}
-          ${c.totalIncome ? row(dot(UNALLOCATED) + 'Left over', '', fmt(c.people[0].available), fmt(c.people[1].available), fmt(c.left), over ? 'text-red-700' : '') : ''}
-        </tbody>
-      </table>
-      ${note ? `<p class="mt-3 text-sm ${over ? 'text-red-700' : 'text-neutral-600'}">${note}</p>` : ''}
+  <div class="flex items-center gap-4">
+    <div class="w-28 shrink-0">${c.totalIncome ? pie(slices, 'Each group as a share of total income') : pie([], '')}</div>
+    <div class="space-y-1.5">
+      <p class="${over ? 'text-red-700' : ''}">${headline}</p>
+      ${c.unsure ? `<p class="text-neutral-600">${fmt(c.unsure)} of that is uncertain.</p>` : ''}
     </div>
-  </div>`;
+  </div>
+  <table class="sums mt-3">
+    <thead><tr><th>Group</th>${['% of each', esc(personName(0)), esc(personName(1))].map(h =>
+      `<th class="pl-2 whitespace-nowrap"><span class="ml-auto block max-w-20 truncate">${h}</span></th>`).join('')}</tr></thead>
+    <tbody>
+      ${state.groups.map((g, i) => row(`${dot(colourAt(i))}<span class="truncate">${esc(g.name || 'Unnamed group')}</span>`,
+        [c.groups[i].joint ? fmtPct(c.groups[i].jointPct) : '–', ...c.groups[i].shares.map(shareOf)])).join('')}
+      ${row('All costs', [fmtPct(c.jointPct), ...c.people.map(p => shareOf(p.contribution))], 'rule strong')}
+    </tbody>
+  </table>
+  <p class="mt-2 text-xs text-neutral-600">Joint costs are split in proportion to income.</p>`;
 }

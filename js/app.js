@@ -33,6 +33,11 @@ document.addEventListener('input', e => {
       el.setAttribute('aria-invalid', !ok);
       if (!ok) return;
       target.nights = text === '' ? null : Number(text);
+    } else if ('date' in el.dataset) {
+      const value = parseDate(el.value);
+      el.setAttribute('aria-invalid', value === undefined);
+      if (value === undefined) return;           // keep the last good date
+      target.date = value;
     } else if (field === 'away') {
       const id = el.closest('[data-choice]').dataset.choice;
       target.skip = target.skip.filter(x => x !== id);
@@ -49,11 +54,58 @@ document.addEventListener('input', e => {
   update();
 });
 
-// Tidy amounts once you leave the field.
+// Pasting a list into a cost's name, amount or date fills downwards, one line per cost, adding rows as needed.
+document.addEventListener('paste', e => {
+  const el = e.target;
+  const field = el.dataset?.field;
+  if (!['name', 'cost', 'date'].includes(field) || !el.closest('[data-item]')) return;
+  const lines = e.clipboardData.getData('text').trim().split(/\r?\n/).map(line => line.trim());
+  if (lines.length < 2) return;      // a single value pastes as normal
+  e.preventDefault();
+
+  const { items } = state.groups.find(g => g.id === el.closest('[data-group]').dataset.group);
+  let at = items.indexOf(targetOf(el));
+  const unread = [];
+  let first;
+
+  if (field === 'name') {
+    // Fills unnamed rows and adds the rest, so existing names are only replaced if selected.
+    const replacing = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+    if (!replacing && items[at].name.trim()) at++;
+    lines.filter(Boolean).forEach((name, i) => {
+      const fits = items[at] && ((i === 0 && replacing) || !items[at].name.trim());
+      if (!fits) items.splice(at, 0, newItem());
+      items[at].name = name;
+      first ??= items[at];
+      at++;
+    });
+  } else {
+    first = items[at];
+    lines.forEach((line, i) => {
+      const item = items[at + i] || items[items.push(newItem()) - 1];
+      if (!line) return;             // a blank line leaves that row alone
+      const value = field === 'cost' ? parseMoney(line) : parseDate(line);
+      if (value === undefined) unread.push(item);
+      else item[field] = value;
+    });
+  }
+
+  save();
+  build();
+  const fieldOf = item => $(`[data-item="${item.id}"] [data-field="${field}"]`);
+  unread.forEach(item => fieldOf(item).setAttribute('aria-invalid', true));
+  fieldOf(first).focus();
+});
+
+// Tidy amounts and dates once you leave the field.
 document.addEventListener('focusout', e => {
   if (!e.target.dataset || !e.target.isConnected) return;
   if ('nights' in e.target.dataset) {
     e.target.value = targetOf(e.target)?.nights ?? '';
+    e.target.setAttribute('aria-invalid', false);
+  }
+  if ('date' in e.target.dataset) {
+    e.target.value = showDate(targetOf(e.target)?.date ?? '');
     e.target.setAttribute('aria-invalid', false);
   }
   if (!('money' in e.target.dataset)) return;
@@ -63,7 +115,19 @@ document.addEventListener('focusout', e => {
   e.target.setAttribute('aria-invalid', false);
 });
 
-document.addEventListener('click', e => {
+// Asks before deleting. Resolves to true only if Delete is pressed.
+function confirmDelete(name, detail = '') {
+  const box = $('#confirm');
+  $('#confirmTitle').textContent = `Delete ${name}?`;
+  $('#confirmDetail').textContent = `${detail} This can't be undone.`.trim();
+  box.returnValue = '';
+  box.showModal();
+  return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'delete'), { once: true }));
+}
+
+const quoted = (name, fallback) => (name.trim() ? `"${name.trim()}"` : fallback);
+
+document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const groupId = btn.closest('[data-group]')?.dataset.group;
@@ -78,7 +142,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'delete-group':
-      if (group.items.length && !confirm(`Delete "${group.name || 'this group'}" and all its costs?`)) return;
+      if (!await confirmDelete(quoted(group.name, 'this group'), group.items.length ? `It contains ${count(group.items.length, 'cost')}, which will be deleted too.` : '')) return;
       state.groups = state.groups.filter(g => g !== group);
       break;
     case 'add-item': {
@@ -89,7 +153,7 @@ document.addEventListener('click', e => {
     }
     case 'delete-item': {
       const it = targetOf(btn);
-      if (it.cost !== null && !confirm(`Delete "${it.name || 'this cost'}"?`)) return;
+      if (!await confirmDelete(quoted(it.name, 'this cost'))) return;
       group.items = group.items.filter(x => x !== it);
       break;
     }
@@ -102,6 +166,7 @@ document.addEventListener('click', e => {
     case 'delete-extra': {
       const trip = tripOf(btn);
       const x = targetOf(btn);
+      if (!await confirmDelete(quoted(x.name, 'this extra'))) return;
       trip.extras = trip.extras.filter(y => y !== x);
       break;
     }
@@ -118,7 +183,7 @@ document.addEventListener('click', e => {
     }
     case 'delete-trip': {
       const trip = tripOf(btn);
-      if (!confirm(`Delete "${trip.name || 'this holiday'}"?`)) return;
+      if (!await confirmDelete(quoted(trip.name, 'this holiday'))) return;
       state.trips = state.trips.filter(t => t !== trip);
       break;
     }
@@ -157,7 +222,8 @@ function openTransfer(mode) {
   $('#transferHelp').textContent = exporting
     ? 'Copy this code and import it in another browser. Anyone who has it can read your figures.'
     : 'Paste an exported code. It replaces everything on this page.';
-  $('#transferRun').textContent = exporting ? 'Copy code' : 'Replace my plan';
+  $('#transferRunLabel').textContent = exporting ? 'Copy code' : 'Replace my plan';
+  $('#transferIcon').setAttribute('href', exporting ? '#icon-copy' : '#icon-import');
   $('#transferNote').textContent = '';
   code.readOnly = exporting;
   code.value = exporting ? encodePlan(state) : '';
