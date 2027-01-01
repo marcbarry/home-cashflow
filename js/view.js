@@ -139,7 +139,7 @@ function peopleHtml() {
 
 function buildTrips() {
   $('#trips').innerHTML = state.trips.map(tripHtml).join('') ||
-    '<p class="border-t border-neutral-200 py-3 text-neutral-600">No holidays yet. Add a few to compare what each would leave you to spend.</p>';
+    '<p class="text-neutral-600">No holidays yet. Add a few to compare what each would leave you to spend.</p>';
 }
 
 function tripHtml(t) {
@@ -157,16 +157,16 @@ function tripHtml(t) {
     '<p class="text-neutral-600">None yet. Switch a cost to discretionary (the cup icon) and it will appear here.</p>';
 
   return `
-  <details class="group border-t border-neutral-200" data-trip="${t.id}" ${openTrips.has(t.id) ? 'open' : ''}>
-    <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-5 rounded py-2 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+  <details class="group rounded-lg border border-neutral-300" data-trip="${t.id}" ${openTrips.has(t.id) ? 'open' : ''}>
+    <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-5 rounded-lg px-3 py-2 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-blue-600">
       <span class="flex min-w-0 flex-1 basis-full items-center gap-2 text-[15px] font-bold sm:basis-40">
-        <span class="text-neutral-500 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">›</span>
+        <span class="btn btn-nav shrink-0" aria-hidden="true"><span class="flex transition-transform group-open:rotate-90 motion-reduce:transition-none">${icon('next')}</span></span>
         <span class="truncate" data-t="name"></span></span>
-      <span class="pl-4 text-neutral-600 sm:w-20 sm:text-right" data-t="nights"></span>
+      <span class="pl-9 text-neutral-600 sm:w-20 sm:pl-0 sm:text-right" data-t="nights"></span>
       <span class="tabular-nums text-neutral-600 sm:w-32 sm:text-right">Costs <span data-t="cost"></span></span>
       <span class="ml-auto text-right font-semibold tabular-nums sm:w-36" data-t="result"></span>
     </summary>
-    <div class="grid items-start gap-x-10 gap-y-6 pt-2 pb-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div class="grid grid-cols-1 items-start gap-x-10 gap-y-6 border-t border-neutral-200 p-3 sm:p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div>
         <div class="space-y-1">
           <label class="block"><span class="head pl-1.5">Destination</span>
@@ -355,7 +355,7 @@ function tripResultHtml(t, trip) {
       <thead><tr><th>Month</th><th>Days at home</th><th>Nights away</th></tr></thead>
       <tbody>${t.months.map(m => `<tr><th scope="row">${monthName(m.month)}</th><td>${m.home}</td><td>${m.away}</td></tr>`).join('')}</tbody>
     </table>
-    <div class="mt-2 overflow-x-auto"><table class="sums">
+    <div class="mt-2 overflow-x-auto"><table class="sums max-sm:text-xs">
       <thead><tr><th>${span === 1 ? 'That month' : `Over ${span} months`}</th>
         ${names.map(h => `<th class="pl-2">${h}</th>`).join('')}</tr></thead>
       <tbody>
