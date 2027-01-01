@@ -17,8 +17,8 @@ function targetOf(el) {
 
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'days') {
-    state.days = Number(el.value);
+  if (el.id === 'month' || el.id === 'year') {
+    state.month = `${$('#year').value}-${$('#month').value.padStart(2, '0')}`;
   } else if (el.dataset.field) {
     const target = targetOf(el);
     const field = el.dataset.field === 'group-name' ? 'name' : el.dataset.field;
@@ -27,17 +27,11 @@ document.addEventListener('input', e => {
       el.setAttribute('aria-invalid', value === undefined);
       if (value === undefined) return;           // keep the last good amount
       target[field] = value;
-    } else if ('nights' in el.dataset) {
-      const text = el.value.trim();
-      const ok = text === '' || (/^\d+$/.test(text) && Number(text) <= 31);
-      el.setAttribute('aria-invalid', !ok);
-      if (!ok) return;
-      target.nights = text === '' ? null : Number(text);
     } else if ('date' in el.dataset) {
       const value = parseDate(el.value);
       el.setAttribute('aria-invalid', value === undefined);
       if (value === undefined) return;           // keep the last good date
-      target.date = value;
+      target[field] = value;
     } else if (field === 'away') {
       const id = el.closest('[data-choice]').dataset.choice;
       target.skip = target.skip.filter(x => x !== id);
@@ -100,12 +94,8 @@ document.addEventListener('paste', e => {
 // Tidy amounts and dates once you leave the field.
 document.addEventListener('focusout', e => {
   if (!e.target.dataset || !e.target.isConnected) return;
-  if ('nights' in e.target.dataset) {
-    e.target.value = targetOf(e.target)?.nights ?? '';
-    e.target.setAttribute('aria-invalid', false);
-  }
   if ('date' in e.target.dataset) {
-    e.target.value = showDate(targetOf(e.target)?.date ?? '');
+    e.target.value = showDate(targetOf(e.target)?.[e.target.dataset.field] ?? '');
     e.target.setAttribute('aria-invalid', false);
   }
   if (!('money' in e.target.dataset)) return;

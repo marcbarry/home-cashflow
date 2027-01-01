@@ -2,24 +2,26 @@
 // Only what the user types is stored. Every other figure is worked out in calculate().
 
 const STORE_KEY = 'salary-planner-v1';
+const MAX_NIGHTS = 365;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-function daysThisMonth() {
+// The planned month is stored as yyyy-mm.
+function thisMonth() {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
 // owner is 'joint', or 'p0' / 'p1' when only the first or second person pays
 const newItem = (name = '') => ({ id: newId(), name, cost: null, date: '', unsure: false, kind: 'fixed', owner: 'joint' });
 const newExtra = () => ({ id: newId(), name: '', cost: null });
-// skip holds the ids of discretionary costs dropped for that holiday
-const newTrip = () => ({ id: newId(), name: '', nights: null, flights: null, hotels: null, transport: null, extras: [], skip: [] });
+// start and end are the days you leave and get back, who is 'both', 'p0' or 'p1', and skip holds the ids of discretionary costs dropped for that holiday
+const newTrip = () => ({ id: newId(), name: '', start: '', end: '', who: 'both', flights: null, hotels: null, transport: null, extras: [], skip: [] });
 
 function starterState() {
   return {
-    days: daysThisMonth(),
+    month: thisMonth(),
     people: [
       { name: 'Person 1', income: null, daily: null },
       { name: 'Person 2', income: null, daily: null }
@@ -36,6 +38,8 @@ function clean(raw) {
   if (!raw || !Array.isArray(raw.people) || !Array.isArray(raw.groups)) throw new Error('Not a planner file');
   const text = v => (typeof v === 'string' ? v : '');
   const money = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+  const date = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) ? v : '');
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? raw.month : thisMonth();
   const used = new Set();
   const keepId = v => {
     const id = typeof v === 'string' && /^[a-z0-9]+$/i.test(v) && !used.has(v) ? v : newId();
@@ -44,6 +48,13 @@ function clean(raw) {
   };
   const list = v => (Array.isArray(v) ? v : []).map(x => x || {});
 
+  // Older plans have a number of nights instead of dates, so those start on the first of the planned month.
+  const tripDates = t => {
+    if (t.start !== undefined || !(t.nights > 0 && t.nights <= MAX_NIGHTS)) return { start: date(t.start), end: date(t.end) };
+    const start = `${month}-01`;
+    return { start, end: new Date(Date.parse(start) + Math.round(t.nights) * 86400000).toISOString().slice(0, 10) };
+  };
+
   const groups = list(raw.groups).map(g => ({
     id: keepId(g.id),
     name: text(g.name),
@@ -51,7 +62,7 @@ function clean(raw) {
       id: keepId(it.id),
       name: text(it.name),
       cost: money(it.cost),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? it.date : '',
+      date: date(it.date),
       unsure: !!it.unsure,
       kind: it.kind === 'discretionary' ? 'discretionary' : 'fixed',
       owner: ['p0', 'p1'].includes(it.owner) ? it.owner : 'joint'
@@ -67,7 +78,7 @@ function clean(raw) {
   }
 
   return {
-    days: [28, 29, 30, 31].includes(raw.days) ? raw.days : daysThisMonth(),
+    month,
     people: [0, 1].map(i => {
       const p = raw.people[i] || {};
       return { name: text(p.name), income: money(p.income), daily: money(p.daily) };
@@ -76,7 +87,8 @@ function clean(raw) {
     trips: trips.map(t => ({
       id: keepId(t.id),
       name: text(t.name),
-      nights: Number.isInteger(t.nights) && t.nights >= 0 && t.nights <= 31 ? t.nights : null,
+      ...tripDates(t),
+      who: ['p0', 'p1'].includes(t.who) ? t.who : 'both',
       flights: money(t.flights), hotels: money(t.hotels), transport: money(t.transport),
       extras: list(t.extras).map(x => ({ id: keepId(x.id), name: text(x.name), cost: money(x.cost) })),
       skip: (Array.isArray(t.skip) ? t.skip : []).filter(id => itemIds.has(id))

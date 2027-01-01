@@ -64,11 +64,10 @@
         <section>
           <div class="flex items-center justify-between">
             <h2 class="text-[15px] font-semibold">Your month</h2>
-            <label class="flex items-center gap-2 text-neutral-600">Days in the month
-              <select id="days" class="field figure w-12!">
-                <option>28</option><option>29</option><option>30</option><option>31</option>
-              </select>
-            </label>
+            <div class="flex gap-1">
+              <select id="month" class="field figure w-26! text-left" aria-label="Month"></select>
+              <select id="year" class="field figure w-16! text-left" aria-label="Year"></select>
+            </div>
           </div>
           <div id="people" class="mt-2"></div>
         </section>
@@ -92,7 +91,7 @@
             <h2 class="text-[15px] font-semibold">Holiday planner</h2>
             <button type="button" data-act="add-trip" class="btn"><svg class="size-3.5" aria-hidden="true"><use href="#icon-add"/></svg>Add holiday</button>
           </div>
-          <p class="text-neutral-600">Assumes one holiday a month.</p>
+          <p class="text-neutral-600">Each holiday is worked out separately.</p>
           <div id="trips" class="mt-2 border-b border-neutral-200"></div>
         </section>
 

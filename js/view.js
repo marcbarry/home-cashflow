@@ -16,6 +16,9 @@ function parseMoney(text) {
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : undefined;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = month => `${MONTHS[month.slice(5) - 1]} ${month.slice(0, 4)}`;
+
 // Dates are stored as yyyy-mm-dd and shown as dd/mm/yyyy, in a text field so they can be copied and pasted.
 const showDate = iso => iso.split('-').reverse().join('/');
 
@@ -29,8 +32,7 @@ function parseDate(text) {
   else if ((match = t.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/))) [, d, m, y] = match;
   else if ((match = t.match(/^(\d{1,2})[- ]([a-z]{3,9})[- ,]+(\d{4}|\d{2})$/))) {
     [, d, m, y] = match;
-    const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-    m = months.findIndex(name => name.startsWith(m) || (m === 'sept' && name === 'september')) + 1;
+    m = MONTHS.findIndex(name => name.toLowerCase().startsWith(m)) + 1;
   } else return undefined;
   [d, m, y] = [d, m, y].map(Number);
   if (y < 100) y += 2000;
@@ -89,7 +91,13 @@ const moneyInput = (attrs, value, label) => `<span class="money block"><input cl
   autocomplete="off" data-money ${attrs} value="${showMoney(value)}" placeholder="0" aria-label="${label}"></span>`;
 
 function build() {
-  $('#days').value = state.days;
+  const [year, month] = state.month.split('-').map(Number);
+  const now = new Date().getFullYear();
+  const years = [...new Set([year, ...Array.from({ length: 7 }, (_, i) => now - 1 + i)])].sort((a, b) => a - b);
+  $('#month').innerHTML = MONTHS.map((name, i) => `<option value="${i + 1}">${name}</option>`).join('');
+  $('#year').innerHTML = years.map(y => `<option>${y}</option>`).join('');
+  $('#month').value = month;
+  $('#year').value = year;
   $('#people').innerHTML = peopleHtml();
 
   $('#groups').innerHTML = state.groups.length ? `
@@ -135,13 +143,13 @@ function buildTrips() {
 
 function tripHtml(t) {
   const line = (field, label) => `<div class="grid grid-cols-[minmax(0,1fr)_6rem] items-center">
-    <span>${label}</span>${moneyInput(`data-field="${field}"`, t[field], label)}</div>`;
+    <span class="pl-1.5">${label}</span>${moneyInput(`data-field="${field}"`, t[field], label)}</div>`;
   const choices = discretionaryItems().map(it => `
     <div class="grid grid-cols-[minmax(0,1fr)_9.5rem_4.5rem] items-center gap-2" data-choice="${it.id}">
       <span class="truncate" data-c="name"></span>
       <select class="field" data-field="away" aria-label="While away">
         <option value="reduce">Days at home only</option>
-        <option value="skip" ${t.skip.includes(it.id) ? 'selected' : ''}>Skip this month</option>
+        <option value="skip" ${t.skip.includes(it.id) ? 'selected' : ''}>Skip</option>
       </select>
       <span class="pr-1.5 text-right tabular-nums" data-c="cost"></span>
     </div>`).join('') ||
@@ -161,11 +169,19 @@ function tripHtml(t) {
       <div>
         <div class="space-y-1">
           <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2 text-xs text-neutral-600">
-            <label>Destination
+            <label><span class="pl-1.5">Destination</span>
               <input class="field tinted font-medium" data-field="name" value="${esc(t.name)}" placeholder="Where to?"></label>
-            <label class="text-right">Nights away
-              <input class="field figure" inputmode="numeric" autocomplete="off" data-field="nights" data-nights
-                     value="${t.nights ?? ''}" placeholder="0"></label>
+            <label><span class="pl-1.5">Who's going</span>
+              <select class="field tinted" data-field="who">
+                ${[['both', 'Both'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
+                  `<option value="${v}" ${t.who === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+              </select></label>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2 text-xs text-neutral-600">
+            <label><span class="pl-1.5">Start</span>
+              <input class="field tinted tabular-nums" data-field="start" data-date value="${showDate(t.start)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
+            <label><span class="pl-1.5">End</span>
+              <input class="field tinted tabular-nums" data-field="end" data-date value="${showDate(t.end)}" placeholder="dd/mm/yyyy" autocomplete="off"></label>
           </div>
           ${line('flights', 'Flights')}${line('hotels', 'Hotels, whole stay')}${line('transport', 'Transport, return')}
           ${t.extras.map(x => `<div class="grid grid-cols-[minmax(0,1fr)_1.5rem_6rem] items-center gap-x-2" data-extra="${x.id}">
@@ -173,8 +189,8 @@ function tripHtml(t) {
             <button type="button" class="btn btn-x" data-act="delete-extra" title="Delete extra" aria-label="Delete extra">${icon('delete')}</button>
             ${moneyInput('data-field="cost"', x.cost, 'Extra cost')}</div>`).join('')}
         </div>
-        <button type="button" class="btn mt-1.5" data-act="add-extra">${icon('add')}Add extra</button>
-        <h3 class="mt-4 font-semibold">Discretionary costs that month</h3>
+        <button type="button" class="btn mt-1.5 ml-auto flex!" data-act="add-extra">${icon('add')}Add extra</button>
+        <h3 class="mt-4 font-semibold">Discretionary costs</h3>
         <div class="mt-1 space-y-0.5">${choices}</div>
       </div>
       <div>
@@ -248,14 +264,14 @@ function update() {
 
   out('incomeTotal', fmt(c.totalIncome));
   out('dailyTotal', fmt(pence(state.people[0].daily) + pence(state.people[1].daily)));
-  out('days', `For ${state.days} days`);
+  out('days', `For ${daysIn(state.month)} days`);
   outRow('joint', -1);
   outRow('personal', -1);
   outRow('available');
   outRow('lifestyle', -1);
   outRow('free');
   out('freeNote', c.people.map((p, i) => (p.free < 0 ? `${personName(i)} is ${fmt(-p.free)} short this month.` : '')).filter(Boolean).join(' '));
-  [0, 1].forEach(i => document.querySelectorAll(`[data-field="owner"] option[value="p${i}"]`).forEach(o => { o.textContent = personName(i); }));
+  [0, 1].forEach(i => document.querySelectorAll(`:is([data-field="owner"], [data-field="who"]) option[value="p${i}"]`).forEach(o => { o.textContent = personName(i); }));
 
   state.groups.forEach((g, gi) => {
     const el = $(`[data-group="${g.id}"]`);
@@ -281,18 +297,18 @@ function update() {
   state.trips.forEach(trip => {
     const el = $(`[data-trip="${trip.id}"]`);
     const t = calculateTrip(state, trip);
-    const ready = t.totalIncome && t.nights;
-    const over = ready && t.totalLeft < 0;
+    const ready = t.goingIncome && t.nights;
+    const over = ready && t.goingLeft < 0;
     $('[data-t="name"]', el).textContent = trip.name.trim() || 'New holiday';
     $('[data-t="nights"]', el).textContent = count(t.nights, 'night');
     $('[data-t="cost"]', el).textContent = fmt(t.cost);
     const result = $('[data-t="result"]', el);
-    result.textContent = !ready ? '–' : over ? `${fmt(-t.totalLeft)} over` : `${fmt(Math.floor(t.totalLeft / t.nights))} a day`;
+    result.textContent = !ready ? '–' : over ? `${fmt(-t.goingLeft)} over` : `${fmt(Math.floor(t.goingLeft / t.nights))} a day`;
     result.classList.toggle('text-red-700', !!over);
     discretionaryItems().forEach(it => {
       const row = $(`[data-choice="${it.id}"]`, el);
       $('[data-c="name"]', row).textContent = it.name || 'Unnamed cost';
-      $('[data-c="cost"]', row).textContent = fmt(costWhenAway(it, trip, t.homeDays, state.days));
+      $('[data-c="cost"]', row).textContent = fmt(costWhenAway(it, trip, t.months));
     });
     $('[data-t="detail"]', el).innerHTML = tripResultHtml(t, trip);
   });
@@ -301,33 +317,45 @@ function update() {
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function tripResultHtml(t, trip) {
-  if (!t.totalIncome || !t.nights) {
-    return `<p class="text-neutral-600">${t.totalIncome ? 'Add the number of nights' : 'Add your incomes'} to see whether the trip fits your budget.</p>`;
+  const solo = t.going.length === 1;
+  if (!t.goingIncome || !t.nights) {
+    const problem = !t.goingIncome ? 'Add your incomes to see whether the trip fits your budget.'
+      : !trip.start || !trip.end ? 'Add the start and end dates to see whether the trip fits your budget.'
+      : trip.end <= trip.start ? 'The end date needs to be after the start date.'
+      : 'Holidays can be up to a year long.';
+    return `<p class="text-neutral-600">${problem}</p>`;
   }
-  const over = t.totalLeft < 0;
-  const perDay = Math.floor(t.totalLeft / t.nights);
-  const usual = pence(state.people[0].daily) + pence(state.people[1].daily);
+  const over = t.goingLeft < 0;
+  const perDay = Math.floor(t.goingLeft / t.nights);
+  const usual = t.going.reduce((sum, i) => sum + pence(state.people[i].daily), 0);
   const place = esc(trip.name.trim() || 'this trip');
+  const traveller = esc(personName(t.going[0]));
   const short = t.left.findIndex(v => v < 0);
+  const span = t.months.length;
 
-  const headline = over ? `${fmt(-t.totalLeft)} over budget` : `${fmt(perDay)} a day to spend while away`;
+  const headline = over ? `${fmt(-t.goingLeft)} over budget` : `${fmt(perDay)} a day to spend while away`;
   const notes = [over
-    ? `You can't cover ${place} from this month's income, before any spending money.`
-    : `After paying for ${place} and your time at home, you'd have ${fmt(t.totalLeft)} between you for ${count(t.nights, 'night')}.`];
-  if (trip.nights > t.nights) notes.push(`You entered ${trip.nights} nights, but the month is set to ${state.days} days, so only ${t.nights} are counted.`);
-  if (!over && perDay < usual) notes.push(`That's less than the ${fmt(usual)} a day you allow yourselves at home.`);
-  if (!over && short >= 0) notes.push(`${esc(personName(short))} would be ${fmt(-t.left[short])} short, so ${esc(personName(1 - short))} would need to cover that.`);
+    ? `${span === 1 ? "That month's income" : `${span} months' income`} doesn't cover ${place}, before any spending money.`
+    : `After paying for ${place} and time at home, ${solo ? `${traveller} would have` : "you'd have"} ${fmt(t.goingLeft)}${solo ? '' : ' between you'} for ${count(t.nights, 'night')}.`];
+  if (!over && perDay < usual) notes.push(`That's less than the usual ${fmt(usual)} a day at home.`);
+  if (!solo && !over && short >= 0) notes.push(`${esc(personName(short))} would be ${fmt(-t.left[short])} short, so ${esc(personName(1 - short))} would need to cover that.`);
 
+  // A trip for one shows only the person going, because only their money pays for it.
   const row = (label, pair, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>
-    ${[...pair, pair[0] + pair[1]].map(v => `<td class="${v < 0 && cls ? 'text-red-700!' : ''}">${fmt(v)}</td>`).join('')}</tr>`;
+    ${(solo ? [pair[t.going[0]]] : [...pair, pair[0] + pair[1]]).map(v => `<td class="${v < 0 && cls ? 'text-red-700!' : ''}">${fmt(v)}</td>`).join('')}</tr>`;
   const minus = pair => pair.map(v => -v || 0);
+  const names = solo ? [traveller] : [esc(personName(0)), esc(personName(1)), 'Total'];
 
   return `
     <p class="text-lg font-semibold tracking-tight ${over ? 'text-red-700' : ''}">${headline}</p>
     <p class="text-neutral-600">${notes.join(' ')}</p>
+    <table class="sums mt-2">
+      <thead><tr><th>Month</th><th>Days at home</th><th>Nights away</th></tr></thead>
+      <tbody>${t.months.map(m => `<tr><th scope="row">${monthName(m.month)}</th><td>${m.home}</td><td>${m.away}</td></tr>`).join('')}</tbody>
+    </table>
     <div class="mt-2 overflow-x-auto"><table class="sums">
-      <thead><tr><th>${count(t.homeDays, 'day')} at home</th>
-        ${[esc(personName(0)), esc(personName(1)), 'Total'].map(h => `<th class="pl-2">${h}</th>`).join('')}</tr></thead>
+      <thead><tr><th>${span === 1 ? 'That month' : `Over ${span} months`}</th>
+        ${names.map(h => `<th class="pl-2">${h}</th>`).join('')}</tr></thead>
       <tbody>
         ${row('Income', t.incomes)}
         ${row('Fixed costs', minus(t.shares.fixed))}
