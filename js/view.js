@@ -419,6 +419,5 @@ function summaryHtml(c) {
         [none, ...c.people.map((p, i) => shareOf(i === d.person ? p.lifestyle : 0))])).join('')}
       ${row('Total', ['', ...c.people.map(p => shareOf(p.contribution + p.lifestyle))], 'rule strong')}
     </tbody>
-  </table>
-  <p class="mt-2 text-xs text-neutral-600">Joint costs are split in proportion to income.</p>`;
+  </table>`;
 }
