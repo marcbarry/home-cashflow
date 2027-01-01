@@ -104,8 +104,8 @@ function build() {
 
   $('#groups').innerHTML = state.groups.length ? `
     <div class="row head hidden! lg:mr-30 lg:grid!" aria-hidden="true">
-      <span class="pl-1.5">Cost</span><span class="pr-1.5 text-right">A month</span><span></span>
-      <span class="pl-1.5">Paid by</span><span>Type</span><span class="pl-1.5">Confirmed</span><span class="-mx-1 text-center whitespace-nowrap">Not sure</span><span></span>
+      <span class="pl-1.5">Cost</span><span class="pr-1.5 text-right">A month</span><span class="pl-1.5">Paid by</span><span class="pl-1.5">Confirmed</span>
+      <span>Type</span><span class="text-center">Flags</span><span></span><span></span>
     </div>${state.groups.map(groupHtml).join('')}`
     : '<p class="py-2 text-neutral-600">No groups yet. Add one to start listing your costs.</p>';
 
@@ -230,25 +230,30 @@ function groupHtml(g) {
 
 function itemHtml(it) {
   return `
-  <div class="row item ${it.unsure ? 'unsure' : ''}" data-item="${it.id}">
+  <div class="row item ${it.unsure ? 'unsure' : ''} ${it.excluded ? 'excluded' : ''}" data-item="${it.id}">
     <div class="min-w-0 flex-1 basis-32"><input class="field" data-field="name" value="${esc(it.name)}" placeholder="What is it?" aria-label="Cost name"></div>
     <div class="w-21">${moneyInput('data-field="cost"', it.cost, 'Monthly cost')}</div>
-    <span class="hidden text-right text-xs text-neutral-600 tabular-nums lg:block" data-i="pct" title="Share of this group"></span>
     <span class="order-1 basis-full lg:hidden"></span>
     <select class="field order-2 w-18! lg:order-none lg:w-full!" data-field="owner" aria-label="Paid by">
       ${[['joint', 'Joint'], ['p0', personName(0)], ['p1', personName(1)]].map(([v, label]) =>
         `<option value="${v}" ${it.owner === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
     </select>
+    <input class="field order-2 w-22! tabular-nums lg:order-none lg:w-full!" data-field="date" data-date value="${showDate(it.date)}"
+           placeholder="dd/mm/yyyy" autocomplete="off" title="When you last confirmed this cost (dd/mm/yyyy)" aria-label="Last confirmed">
     <span class="toggle order-2 lg:order-none" role="radiogroup" aria-label="Fixed or discretionary">
       ${[['fixed', 'Fixed'], ['discretionary', 'Discretionary']].map(([v, label]) => `<label title="${label}">
         <input type="radio" class="sr-only" name="kind-${it.id}" value="${v}" data-field="kind" aria-label="${label}" ${it.kind === v ? 'checked' : ''}>
         <svg class="size-4" aria-hidden="true"><use href="#icon-${v}"/></svg></label>`).join('')}
     </span>
-    <input class="field order-2 w-22! tabular-nums lg:order-none lg:w-full!" data-field="date" data-date value="${showDate(it.date)}"
-           placeholder="dd/mm/yyyy" autocomplete="off" title="When you last confirmed this cost (dd/mm/yyyy)" aria-label="Last confirmed">
-    <span class="toggle toggle-unsure order-2 lg:order-none lg:mx-auto"><label title="Not sure about this cost">
+    <span class="order-2 flex gap-1 lg:order-none">
+    <span class="toggle toggle-unsure"><label title="Not sure about this cost">
       <input type="checkbox" class="sr-only" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}>
       <svg class="size-4" aria-hidden="true"><use href="#icon-unsure"/></svg></label></span>
+    <span class="toggle"><label title="Exclude this cost">
+      <input type="checkbox" class="sr-only" data-field="excluded" aria-label="Exclude this cost" ${it.excluded ? 'checked' : ''}>
+      <svg class="size-4" aria-hidden="true"><use href="#icon-exclude"/></svg></label></span>
+    </span>
+    <span class="hidden text-right text-xs text-neutral-600 tabular-nums lg:block" data-i="pct" title="Share of this group"></span>
     <button type="button" class="btn btn-x" data-act="delete-item" title="Delete cost" aria-label="Delete cost">${icon('delete')}</button>
     <button type="button" class="grip" data-grip="item" title="Drag to move" aria-label="Move this cost: drag, or use the up and down arrow keys">${icon('grip')}</button>
   </div>`;
@@ -294,12 +299,12 @@ function update() {
     $('[data-g="total"]', el).textContent = fmt(gc.total);
     $('[data-g="unsure"]', el).textContent = gc.unsure ? `${fmt(gc.unsure)} uncertain` : '';
     $('[data-g="pie"]', el).innerHTML = pie(foldSlices(g.items.map((it, i) => ({
-      label: it.name || 'Unnamed cost', value: pence(it.cost), colour: colourAt(i), striped: it.unsure
+      label: it.name || 'Unnamed cost', value: costOf(it), colour: colourAt(i), striped: it.unsure
     }))), `${g.name || 'Group'} costs by item`);
     g.items.forEach(it => {
       const row = $(`[data-item="${it.id}"]`, el);
-      row.classList.toggle('zero', !pence(it.cost));
-      $('[data-i="pct"]', row).textContent = gc.total ? fmtPct(pence(it.cost) / gc.total) : '';
+      row.classList.toggle('zero', !costOf(it));
+      $('[data-i="pct"]', row).textContent = gc.total && !it.excluded ? fmtPct(costOf(it) / gc.total) : '';
     });
   });
 

@@ -14,7 +14,7 @@ function thisMonth() {
 }
 
 // owner is 'joint', or 'p0' / 'p1' when only the first or second person pays
-const newItem = (name = '') => ({ id: newId(), name, cost: null, date: '', unsure: false, kind: 'fixed', owner: 'joint' });
+const newItem = (name = '') => ({ id: newId(), name, cost: null, date: '', unsure: false, excluded: false, kind: 'fixed', owner: 'joint' });
 const newExtra = () => ({ id: newId(), name: '', cost: null });
 // start and end are the days you leave and get back, who is 'both', 'p0' or 'p1', and away maps a discretionary
 // cost's id to 'full', 'home' or 'skip'. Costs not in it use the default from awayMode()
@@ -65,6 +65,7 @@ function clean(raw) {
       cost: money(it.cost),
       date: date(it.date),
       unsure: !!it.unsure,
+      excluded: !!it.excluded,
       kind: it.kind === 'discretionary' ? 'discretionary' : 'fixed',
       owner: ['p0', 'p1'].includes(it.owner) ? it.owner : 'joint'
     }))
@@ -126,4 +127,4 @@ let state = load();
 const openTrips = new Set();      // which holidays are expanded, not saved
 
 const allItems = () => state.groups.flatMap(g => g.items);
-const discretionaryItems = () => allItems().filter(it => it.kind === 'discretionary');
+const discretionaryItems = () => allItems().filter(it => it.kind === 'discretionary' && !it.excluded);

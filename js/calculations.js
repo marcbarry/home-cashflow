@@ -3,12 +3,15 @@
 
 const pence = pounds => Math.round((pounds || 0) * 100);
 
+// What a cost counts for, which is nothing while it is excluded.
+const costOf = item => (item.excluded ? 0 : pence(item.cost));
+
 // Days in a yyyy-mm month.
 const daysIn = month => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
 
 // Splits a list of costs between the two people. Joint costs take the same percentage of each
 // income, and person 2 takes the rounding so the two always add up. Personal costs go to their owner.
-function shareOut(items, incomes, amount = it => pence(it.cost)) {
+function shareOut(items, incomes, amount = costOf) {
   const sum = owner => items.reduce((n, it) => n + (it.owner === owner ? amount(it) : 0), 0);
   const joint = sum('joint');
   const personal = [sum('p0'), sum('p1')];
@@ -29,7 +32,7 @@ function calculate(s) {
 
   const groups = s.groups.map(g => ({
     ...shareOut(g.items, incomes),
-    unsure: g.items.reduce((sum, it) => sum + (it.unsure ? pence(it.cost) : 0), 0)
+    unsure: g.items.reduce((sum, it) => sum + (it.unsure ? costOf(it) : 0), 0)
   }));
 
   const add = pick => groups.reduce((sum, g) => sum + pick(g), 0);
@@ -87,7 +90,7 @@ function costWhenAway(item, trip, months, incomes) {
   const mode = awayMode(item, trip);
   if (mode === 'skip') return [0, 0];
   const over = daysPaid => shareOut([item], incomes, () =>
-    months.reduce((sum, m) => sum + Math.round(pence(item.cost) * daysPaid(m) / m.days), 0)).shares;
+    months.reduce((sum, m) => sum + Math.round(costOf(item) * daysPaid(m) / m.days), 0)).shares;
   const full = over(m => m.days);
   const home = over(m => m.home);
   return [0, 1].map(i => (mode === 'home' && isGoing(trip, i) ? home[i] : full[i]));
@@ -111,7 +114,7 @@ function calculateTrip(s, t) {
 
   // Costs are split as they are in the main plan. A trip for two is joint, and a trip for one is paid by whoever goes.
   const shares = {
-    fixed: shareOut(items.filter(it => it.kind === 'fixed'), incomes, it => pence(it.cost) * months.length).shares,
+    fixed: shareOut(items.filter(it => it.kind === 'fixed'), incomes, it => costOf(it) * months.length).shares,
     discretionary: [0, 1].map(i => sum([...choices.values()], pair => pair[i])),
     cost: shareOut([{ owner: t.who === 'both' ? 'joint' : t.who }], incomes, () => cost).shares
   };

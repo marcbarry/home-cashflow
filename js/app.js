@@ -36,7 +36,8 @@ document.addEventListener('input', e => {
       target.away[el.closest('[data-choice]').dataset.choice] = el.value;
     } else if (el.type === 'checkbox') {
       target[field] = el.checked;
-      el.closest('.item').classList.toggle('unsure', el.checked);
+      el.closest('.item').classList.toggle(field, el.checked);
+      if (field === 'excluded') buildTrips();
     } else {
       target[field] = el.value;
       if (field === 'kind') buildTrips();
