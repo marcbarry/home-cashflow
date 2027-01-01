@@ -69,6 +69,12 @@
   .btn-main { @apply border-blue-700 bg-blue-700 text-white hover:border-blue-800 hover:bg-blue-800 hover:text-white; }
   .btn-danger { @apply border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800 hover:text-white; }
 
+  .btn-nav { @apply w-7 justify-center px-0; }
+  .day { @apply flex h-7 cursor-pointer items-center justify-center rounded tabular-nums hover:bg-blue-100; }
+  .day.within { @apply rounded-none bg-blue-50; }
+  .day.today { @apply font-bold text-blue-700; }
+  .day.chosen { @apply rounded bg-blue-700 font-semibold text-white; }
+
   /* Column headers and the labels above fields. */
   .head { @apply text-[13px] font-semibold text-neutral-900; }
 

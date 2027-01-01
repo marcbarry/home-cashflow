@@ -8,6 +8,7 @@ Static HTML, CSS and plain JavaScript, served by GitHub Pages from the root of `
 - `js/state.js`: what gets stored, loading and saving
 - `js/calculations.js`: all the sums
 - `js/view.js`: formatting, pie charts and rendering
+- `js/calendar.js`: the calendar under date fields
 - `js/app.js`: events, import and export
 - `css/tailwind.css`: style source
 - `css/site.css`: generated from it and committed, never edit by hand

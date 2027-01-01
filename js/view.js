@@ -91,6 +91,7 @@ const moneyInput = (attrs, value, label) => `<span class="money block"><input cl
   autocomplete="off" data-money ${attrs} value="${showMoney(value)}" placeholder="0" aria-label="${label}"></span>`;
 
 function build() {
+  hideCalendar();
   const [year, month] = state.month.split('-').map(Number);
   const now = new Date().getFullYear();
   const years = [...new Set([year, ...Array.from({ length: 7 }, (_, i) => now - 1 + i)])].sort((a, b) => a - b);
