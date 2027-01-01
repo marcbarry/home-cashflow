@@ -89,6 +89,21 @@ document.addEventListener('paste', e => {
   fieldOf(first).focus();
 });
 
+// Going into an amount selects it, ready to type over. A second click places the cursor as usual.
+let justEntered = null;
+let mouseDown = false;
+document.addEventListener('pointerdown', () => { mouseDown = true; }, true);
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => { mouseDown = false; }, true));
+document.addEventListener('focusin', e => {
+  justEntered = 'money' in e.target.dataset ? e.target : null;
+  if (!mouseDown) justEntered?.select();
+});
+document.addEventListener('click', e => {
+  // With a mouse, wait for the click to finish, and leave it alone if part of the amount was dragged over.
+  if (e.target === justEntered && e.target.selectionStart === e.target.selectionEnd) e.target.select();
+  justEntered = null;
+});
+
 // Tidy amounts and dates once you leave the field.
 document.addEventListener('focusout', e => {
   if (!e.target.dataset || !e.target.isConnected) return;

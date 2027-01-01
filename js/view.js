@@ -208,10 +208,11 @@ function groupHtml(g) {
   return `
   <article class="grid items-center gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,1fr)_6.5rem]" data-group="${g.id}">
     <div class="min-w-0 self-start">
-      <div class="row border-b border-neutral-300 pb-1">
+      <div class="row group-head relative border-b border-neutral-300 pb-1">
         <div class="min-w-0 flex-1 basis-40"><input class="field text-[15px]! font-bold" data-field="group-name" value="${esc(g.name)}" placeholder="Group name" aria-label="Group name"></div>
         <span class="pr-1.5 text-right text-[15px] font-bold whitespace-nowrap tabular-nums" data-g="total"></span>
         <button type="button" class="btn btn-x lg:col-start-8" data-act="delete-group" title="Delete group" aria-label="Delete group">${icon('delete')}</button>
+        <button type="button" class="grip top-0! -left-4!" data-grip="group" title="Drag to move" aria-label="Move this group: drag, or use the up and down arrow keys">${icon('grip')}</button>
       </div>
       <div class="mt-0.5 space-y-px" data-items>${g.items.map(itemHtml).join('') || '<p class="py-1 text-neutral-600">No costs in this group yet.</p>'}</div>
       <button type="button" class="btn mt-1 ml-auto flex!" data-act="add-item">${icon('add')}Add cost</button>
@@ -248,7 +249,7 @@ function itemHtml(it) {
       <input type="checkbox" class="sr-only" data-field="unsure" aria-label="Not sure about this cost" ${it.unsure ? 'checked' : ''}>
       <svg class="size-4" aria-hidden="true"><use href="#icon-unsure"/></svg></label></span>
     <button type="button" class="btn btn-x" data-act="delete-item" title="Delete cost" aria-label="Delete cost">${icon('delete')}</button>
-    <button type="button" class="grip" data-grip title="Drag to move" aria-label="Move this cost: drag, or use the up and down arrow keys">${icon('grip')}</button>
+    <button type="button" class="grip" data-grip="item" title="Drag to move" aria-label="Move this cost: drag, or use the up and down arrow keys">${icon('grip')}</button>
   </div>`;
 }
 
@@ -260,14 +261,19 @@ function update() {
     el.textContent = text;
     el.classList.toggle('text-red-700!', negative);
   });
-  // One row of the month table: a figure for each person, then the total.
+  // An amount in the month table, with a faint dash for nothing.
+  const outMoney = (key, v, negative = false) => {
+    out(key, v ? fmt(v) : '–', negative);
+    $(`[data-out="${key}"]`).classList.toggle('none', !v);
+  };
+  // One row of it: a figure for each person, then the total.
   const outRow = (key, sign = 1) => {
     const pair = c.people.map(p => sign * p[key]);
-    [...pair, pair[0] + pair[1]].forEach((v, i) => out(key + (i === 2 ? 'Total' : i), fmt(v || 0), sign > 0 && v < 0));
+    [...pair, pair[0] + pair[1]].forEach((v, i) => outMoney(key + (i === 2 ? 'Total' : i), v, sign > 0 && v < 0));
   };
 
-  out('incomeTotal', fmt(c.totalIncome));
-  out('dailyTotal', fmt(pence(state.people[0].daily) + pence(state.people[1].daily)));
+  outMoney('incomeTotal', c.totalIncome);
+  outMoney('dailyTotal', pence(state.people[0].daily) + pence(state.people[1].daily));
   out('days', `For ${daysIn(state.month)} days`);
   outRow('joint', -1);
   outRow('personal', -1);
@@ -384,7 +390,7 @@ function summaryHtml(c) {
 
   const row = (name, cells, cls = '') => `<tr class="${cls}"><th scope="row" class="max-w-0 w-full"><span class="flex items-center gap-2">${name}</span></th>
     ${cells.map(v => `<td>${v}</td>`).join('')}</tr>`;
-  const none = '<span class="font-normal text-neutral-400">–</span>';
+  const none = '<span class="none">–</span>';
   const shareOf = p => (c.totalIncome && p ? fmt(p) : none);
 
   const headline = !c.totalIncome ? 'Add your incomes to see how the costs split.'

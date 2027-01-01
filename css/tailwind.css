@@ -56,12 +56,12 @@
   .item.zero:not(:hover, :focus-within) { @apply opacity-45; }
 
   /* Icon buttons that switch on and off, lightly shaded when on. */
-  /* Sits in the margin before a cost's name, and shows when you point at the row. Always shown on touch screens. */
+  /* Sits in the margin before the name of a cost or group, and shows when you point at the row. Always shown on touch screens. */
   .grip { @apply absolute top-0.5 -left-2.5 flex h-7 w-4 cursor-grab touch-none items-center justify-center rounded text-neutral-500 opacity-0
                  hover:text-neutral-900 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-blue-600; }
-  .item:hover .grip, .item.dragging .grip { @apply opacity-100; }
+  .item:hover .grip, .group-head:hover .grip, .dragging .grip { @apply opacity-100; }
   @media (hover: none) { .grip { @apply opacity-60; } }
-  .item.dragging { @apply opacity-40!; }
+  .dragging { @apply opacity-40!; }
   .is-dragging, .is-dragging * { @apply cursor-grabbing! select-none; }
 
   .toggle { @apply inline-flex w-fit overflow-hidden rounded border border-neutral-200 bg-white; }
@@ -94,4 +94,5 @@
   .sums thead th:first-child { @apply text-left; }
   .sums .rule > * { @apply border-t border-neutral-300; }
   .sums .strong > * { @apply font-semibold text-neutral-900; }
+  .sums .none { @apply font-normal text-neutral-400; }      /* the dash for £0 */
 }
